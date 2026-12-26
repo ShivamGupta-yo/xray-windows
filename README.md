@@ -5,12 +5,31 @@ A webcam page that runs entirely in the browser. You draw boxes in the air (or w
 It was inspired by a screen recording of someone else's webcam app. Nothing from that app was copied: the name, the look of the skull and bones, the code and the layout here are our own.
 
 - Started: 26 December 2026
-- Status: preview. Only the **X-ray** mode exists so far. More modes are planned and will be added to this file as they land.
+- Status: in progress. Eight modes exist (list below). More are planned and will be added to this file as they land.
+
+## Modes
+
+Pick a mode in the bottom bar. Each mode shows its effect only inside the boxes you draw. The address remembers the mode (for example `.../xray-windows/#cloak`).
+
+| Mode | What you see inside a box | Trackers it uses |
+|---|---|---|
+| Frame | The camera as it is; everything outside the boxes is dimmed | hands (for drawing boxes) |
+| Tracking | The points the trackers follow: face points, hand joints, body joints | face, hands, body |
+| X-ray | Skull, hand bones, ribs, spine, arms, pelvis and legs | face, hands, body |
+| Face | A glowing wire mesh over the face, with eyes, brows and lips outlined | face, hands |
+| Smoke | Smoke rising from your fingertips, and breathed out when you open your mouth | face, hands |
+| Cloak | You turn invisible: the background learned while you move is drawn over you | person mask, hands |
+| Clones | Fading copies of you follow a fraction of a second behind | person mask, hands |
+| Cutouts | You as a paper cut-out with a white border on a coloured card | person mask, hands |
+
+The hand tracker always runs, because boxes are drawn and moved with your hands. A mode only runs the other trackers it needs, so lighter modes run faster.
+
+The original video's toolbar also listed Moon, Lilies, Harp, ASL, Arm Flap, Pinch Run, Hand Film, Huss, Kendama and Wall. The video only shows X-ray in use, so the other modes here are designed from their names alone; "Boxes" became "Tracking". The remaining names are not built yet.
 
 ## How to use it
 
 1. Open the page and press **Turn on camera** (or **Use a video file** to try it on a recording).
-2. The first load downloads about 31 MB (tracking models plus the tracking engine), so it can take a few seconds.
+2. The first load downloads about 31 MB (tracking models plus the tracking engine), so it can take a few seconds. The person-mask model (0.25 MB) loads the first time you pick Cloak, Clones or Cutouts.
 3. One box is placed in the middle to start. Then:
 
 | What | With your hands | With mouse or touch |
@@ -43,12 +62,14 @@ If the trackers get slow (more than about 45 ms per frame together), the face an
 | `index.html` | The page: start screen, toolbar, help card, styles |
 | `app.js` | Camera and video input, tracking, boxes, gestures, drawing each frame |
 | `xray.js` | Skull drawing and its WebGL placement, hand bones, body bones |
+| `modes.js` | Frame, Tracking, Face, Smoke, Cloak, Clones and Cutouts |
 | `vendor/vision_bundle.mjs` | MediaPipe Tasks Vision 1.5.0 (JavaScript) |
 | `vendor/wasm/vision_wasm_internal.js`, `.wasm` | MediaPipe Tasks Vision 1.5.0 (tracking engine) |
 | `vendor/LICENSE-mediapipe.txt` | Apache License 2.0 text shipped with MediaPipe |
 | `models/face_landmarker.task` | Face model |
 | `models/hand_landmarker.task` | Hand model |
 | `models/pose_landmarker_lite.task` | Body model (lite version) |
+| `models/selfie_segmenter.tflite` | Person mask model (separates a person from the background) |
 | `.nojekyll` | Tells GitHub Pages to serve the files as they are |
 
 ## Third-party parts and licences
@@ -59,6 +80,7 @@ If the trackers get slow (more than about 45 ms per frame together), the face an
 | `face_landmarker.task` (float16, v1) | `storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/` | Apache 2.0, per the Face Mesh V2 model card |
 | `hand_landmarker.task` (float16, v1) | `storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/` | Apache 2.0, per the Hand Tracking (Lite/Full) model card |
 | `pose_landmarker_lite.task` (float16, v1) | `storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/` | Apache 2.0, per the BlazePose GHUM 3D model card |
+| `selfie_segmenter.tflite` (float16, latest) | `storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/` | Apache 2.0, per the MediaPipe Selfie Segmentation model card |
 
 The face bundle also holds a face detector and a blendshape model; their own model cards were not checked here. Google has not published a single licence file for the `.task` bundles; the statement above is what the model cards say.
 
@@ -68,6 +90,7 @@ SHA-256 of the files as downloaded on 26 December 2026:
 64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff  models/face_landmarker.task
 fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1  models/hand_landmarker.task
 59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a  models/pose_landmarker_lite.task
+191ac9529ae506ee0beefa6b2c945a172dab9d07d1e802a290a4e4038226658b  models/selfie_segmenter.tflite
 19a52123f13011bc106556d5c40f5deda922e01220ebb9acca9b2c7292bd0122  vendor/wasm/vision_wasm_internal.wasm
 67b4ad679449712b3711f2979a580f893980e05e6ccec74c89149094387ed8b4  vendor/wasm/vision_wasm_internal.js
 ```
@@ -105,4 +128,6 @@ and open `http://localhost:8000` in Chrome, Edge or Safari.
 - Phones will be slower than laptops, because three trackers run on every frame.
 - The skull is a front-view drawing laid on a curved surface, not a 3D model. It follows nods, tilts and moderate turns; at large head turns (roughly beyond 45 degrees) the far side fades and the side of the skull looks flat.
 - The ribcage, spine and pelvis are drawn from the shoulder and hip points, so they show where the bones are roughly, not the person's real anatomy. When the hips are out of view, their position is guessed from the shoulder width.
+- Cloak needs a moment to learn what is behind you. Until you have moved a little, parts of you stay visible.
+- The person mask is 256 by 256 pixels, so its edges look soft or blocky on a large screen, and it sometimes picks up objects near you.
 - Body tracking follows one person. Fast movement, dim light, or busy backgrounds make the tracking jump.

@@ -36,7 +36,8 @@ button:focus-visible,.btn:focus-within{outline:2px solid var(--acc);outline-offs
 #bar2{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:2px;padding:4px;border-radius:14px;background:var(--glass);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);max-width:calc(100vw - 20px);overflow-x:auto}
 #bar2 button,#bar2 .btn{height:36px;min-width:36px;padding:0 10px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:13px;color:var(--dim);white-space:nowrap}
 #bar2 button:hover,#bar2 .btn:hover{color:var(--ink);background:rgba(255,255,255,.06)}
-#bar2 .mode{color:var(--ink);background:rgba(255,255,255,.1)}
+#modes{display:flex;gap:2px}#bar2 #modes [aria-current=true]{color:var(--ink);background:rgba(255,255,255,.1)}
+#bar2 button{transition:background-color .18s ease-out,color .18s ease-out}
 #bar2 [aria-pressed=true]{color:var(--ink)}
 #bar2 .sep{width:1px;height:20px;background:rgba(255,255,255,.15);margin:0 4px;flex:none}
 #bar2 svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
@@ -86,7 +87,7 @@ button:focus-visible,.btn:focus-within{outline:2px solid var(--acc);outline-offs
   <div id="perf"></div>
   <div id="hint">Pinch thumb and index finger on both hands and pull apart to draw a box. Or drag with the mouse.</div>
   <nav id="bar2" aria-label="Controls">
-    <button class="mode" aria-current="true">X-ray</button>
+    <div id="modes" role="group" aria-label="Modes"></div>
     <span class="sep"></span>
     <button id="fill" title="Box over the whole view"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
     <button id="clear" title="Remove all boxes (C)"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button>

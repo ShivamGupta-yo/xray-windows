@@ -1,4 +1,5 @@
-import { FilesetResolver, FaceLandmarker, HandLandmarker, PoseLandmarker } from './vendor/vision_bundle.mjs';
+import { FilesetResolver, FaceLandmarker, HandLandmarker, PoseLandmarker, ImageSegmenter } from './vendor/vision_bundle.mjs';
+import { MODES } from './modes.js';
 import { SkullGL, headFrame, headAngles, skullPoint, drawHand, drawBody, skullTex } from './xray.js';
 
 const $ = id => document.getElementById(id);
@@ -19,7 +20,8 @@ const state = {
   running: false, mirror: true, guides: false, facing: 'user', stream: null, source: 'camera',
   wins: [], draft: null, face: [], hands: [], pose: null, angles: null,
   W: 0, H: 0, dpr: 1, map: null, lastVideoTime: -1, lastTs: 0, frame: 0,
-  timing: { face: 0, hands: 0, pose: 0 }, seen: { face: 0, hands: 0, pose: 0 }, fps: 0,
+  timing: { face: 0, hands: 0, pose: 0, seg: 0 }, seen: { face: 0, hands: 0, pose: 0, seg: 0 }, fps: 0,
+  mode: 'xray', modeT: 0, seg: null,
 };
 let detectors = null;
 
@@ -29,6 +31,16 @@ const MODELS = {
   hands: ['models/hand_landmarker.task', 7819105],
   pose: ['models/pose_landmarker_lite.task', 5777746],
 };
+const SEG_MODEL = 'models/selfie_segmenter.tflite';
+let segTask = null, segLoading = null;
+function loadSeg() {
+  if (segTask || segLoading || !fileset) return;
+  segLoading = (async () => {
+    const b = await fetchBytes(SEG_MODEL, () => {});
+    const r = await makeTask(ImageSegmenter, b, { outputConfidenceMasks: true, outputCategoryMask: false });
+    segTask = r.task;
+  })().catch(e => { console.error(e); segLoading = null; });
+}
 async function fetchBytes(url, onBytes) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Could not load ${url} (${res.status})`);
@@ -107,7 +119,8 @@ async function begin() {
   $('ui').hidden = false;
   requestAnimationFrame(() => $('ui').classList.add('on'));
   if (!state.wins.length) addWin(0.3, 0.14, 0.7, 0.72);
-  showHint();
+  $('hint').textContent = currentMode().hint; showHint();
+  if (currentMode().needs?.seg) loadSeg();
   if (!state.running) { state.running = true; requestAnimationFrame(loop); }
 }
 function showError(t) { $('err').textContent = t; $('progress').hidden = true; $('start-actions').hidden = false; }
@@ -152,8 +165,12 @@ function track(now) {
   const ts = Math.max(state.lastTs + 1, Math.round(now));
   state.lastTs = ts;
   state.frame++;
-  const slow = state.timing.face + state.timing.hands + state.timing.pose > 45;
-  const run = { hands: true, face: !slow || state.frame % 2 === 0, pose: !slow || state.frame % 2 === 1 };
+  const need = modeNeeds();
+  const slow = (need.face ? state.timing.face : 0) + state.timing.hands + (need.pose ? state.timing.pose : 0) + (need.seg ? state.timing.seg : 0) > 45;
+  const heavy = ['face', 'pose', 'seg'].filter(k => need[k]);
+  const turn = heavy.length ? heavy[state.frame % heavy.length] : null;
+  const run = { hands: true };
+  for (const k of heavy) run[k] = !slow || k === turn;
   const time = (k, f) => { const t0 = performance.now(); const r = f(); state.timing[k] = state.timing[k] * 0.9 + (performance.now() - t0) * 0.1; return r; };
 
   if (run.hands) {
@@ -190,7 +207,74 @@ function track(now) {
     } else state.pose = null;
     state.seen.pose = state.frame;
   }
+  if (run.seg && segTask) {
+    time('seg', () => segTask.segmentForVideo(video, ts, r => { const m = r.confidenceMasks?.[0]; if (m) setMask(m.getAsFloat32Array(), m.width, m.height); }));
+    state.seen.seg = state.frame;
+  }
+  if (!need.face) state.face = [];
+  if (!need.pose) state.pose = null;
   state.angles = state.face[0] ? headAngles(state.face[0].f) : null;
+}
+
+// ---------- person mask ----------
+const segSmall = document.createElement('canvas'), segFull = document.createElement('canvas'), segWide = document.createElement('canvas'),
+  segEdge = document.createElement('canvas'), personC = document.createElement('canvas'), scratchC = document.createElement('canvas');
+let segImg = null, personFrame = -1;
+function setMask(arr, w, h) {
+  if (segSmall.width !== w || segSmall.height !== h) { segSmall.width = w; segSmall.height = h; segImg = null; }
+  const g = segSmall.getContext('2d');
+  if (!segImg) segImg = g.createImageData(w, h);
+  const d = segImg.data;
+  for (let i = 0; i < arr.length; i++) { const a = Math.max(0, Math.min(1, (arr[i] - 0.25) / 0.5)); d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = 255; d[i * 4 + 3] = a * 255; }
+  g.putImageData(segImg, 0, 0);
+  const m = state.map; if (!m) return;
+  for (const c of [segFull, segWide, segEdge, personC, scratchC]) if (c.width !== state.W || c.height !== state.H) { c.width = state.W; c.height = state.H; }
+  const f = segFull.getContext('2d');
+  f.clearRect(0, 0, state.W, state.H);
+  f.save(); if (m.m) { f.translate(state.W, 0); f.scale(-1, 1); }
+  f.imageSmoothingQuality = 'high'; f.drawImage(segSmall, m.ox, m.oy, m.vw * m.s, m.vh * m.s); f.restore();
+  const wd = segWide.getContext('2d'), R = 14 * state.dpr;
+  wd.clearRect(0, 0, state.W, state.H);
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; wd.drawImage(segFull, Math.cos(a) * R, Math.sin(a) * R); }
+  wd.drawImage(segFull, 0, 0);
+  const e = segEdge.getContext('2d');
+  e.globalCompositeOperation = 'copy'; e.drawImage(segWide, 0, 0);
+  e.globalCompositeOperation = 'destination-out'; e.drawImage(segFull, 0, 0);
+  e.globalCompositeOperation = 'source-over';
+  state.seg = { mask: segFull, maskWide: segWide, edge: segEdge, person };
+  personFrame = -1;
+}
+function drawVideoOn(g) {
+  const m = state.map; if (!m) return;
+  g.save(); if (m.m) { g.translate(state.W, 0); g.scale(-1, 1); }
+  g.drawImage(video, m.ox, m.oy, m.vw * m.s, m.vh * m.s); g.restore();
+}
+function person() {
+  if (personFrame !== state.frame) {
+    const g = personC.getContext('2d');
+    g.globalCompositeOperation = 'copy'; drawVideoOn(g);
+    g.globalCompositeOperation = 'destination-in'; g.drawImage(segFull, 0, 0);
+    g.globalCompositeOperation = 'source-over';
+    personFrame = state.frame;
+  }
+  return personC;
+}
+
+// ---------- modes ----------
+const XRAY = { id: 'xray', label: 'X-ray', needs: { face: true, pose: true },
+  hint: 'Pinch thumb and index finger on both hands and pull apart to draw a box. Or drag with the mouse.',
+  frame: (env) => buildXray(env.now), box: (env, r, w) => drawXray(r) };
+const ALL_MODES = [MODES[0], MODES[1], XRAY, ...MODES.slice(2)];
+const currentMode = () => ALL_MODES.find(m => m.id === state.mode) || XRAY;
+function modeNeeds() { return currentMode().needs || {}; }
+function setMode(id) {
+  if (id === state.mode) return;
+  state.mode = id; state.modeT = performance.now();
+  const M = currentMode();
+  if (M.needs?.seg) loadSeg();
+  for (const b of document.querySelectorAll('#modes button')) b.setAttribute('aria-current', b.dataset.mode === id);
+  $('hint').textContent = M.hint; showHint();
+  try { history.replaceState(null, '', '#' + id); } catch {}
 }
 function blendFrame(a, b) {
   const d = Math.hypot(b.O.x - a.O.x, b.O.y - a.O.y) / (a.sx * 9);
@@ -381,10 +465,8 @@ function drawTissue(now) {
   }
 }
 
-function drawWindowContent(w, now) {
-  const r = winPx(w);
-  ctx.save();
-  ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h); ctx.clip();
+function drawXray(r) {
+  const now = performance.now();
   ctx.fillStyle = 'rgba(14,6,32,0.55)'; ctx.fillRect(r.x, r.y, r.w, r.h);
   drawTissue(now);
   ctx.globalCompositeOperation = 'lighter';
@@ -392,6 +474,13 @@ function drawWindowContent(w, now) {
   ctx.globalAlpha = 1;
   if (skull?.gl) ctx.drawImage(glc, 0, 0);
   ctx.drawImage(bones, 0, 0);
+}
+function drawWindowContent(w, env, M) {
+  const r = winPx(w);
+  ctx.save();
+  ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h); ctx.clip();
+  ctx.globalAlpha *= env.fade;
+  M.box(env, r, w);
   ctx.restore();
 }
 
@@ -483,14 +572,20 @@ function loop(now) {
   drawVideo();
   const live = state.wins.filter(w => progressOf(w, now) > 0 || !w.closing);
   state.wins = live;
-  if (live.length) buildXray(now);
+  const M = currentMode();
+  const env = { ctx, W: state.W, H: state.H, dpr: state.dpr, now, face: fresh('face') ? state.face : [], hands: fresh('hands') ? state.hands : [],
+    pose: fresh('pose') ? state.pose : null, seg: M.needs?.seg && fresh('seg') ? state.seg : null,
+    fade: reduced.matches ? 1 : ease(clamp((now - state.modeT) / 220, 0, 1)), drawVideo: drawVideoOn, scratch: () => scratchC };
+  if (M.needs?.seg && !segTask) { $('perf').textContent = 'Loading the person mask…'; }
+  if (live.length || M.frame) try { M.frame?.(env); } catch (e) { console.error(e); }
+  if (M.before) M.before(env, live.map(w => { const a = progressOf(w, now), r = winPx(w); return a > 0 ? r : { x: 0, y: 0, w: 0, h: 0 }; }));
   for (const w of live) {
     const a = progressOf(w, now);
     if (a <= 0) continue;
     ctx.save();
     ctx.globalAlpha = a;
     if (a < 1) { const r = winPx(w), cx = r.x + r.w / 2, cy = r.y + r.h / 2, s = 0.96 + 0.04 * a; ctx.translate(cx, cy); ctx.scale(s, s); ctx.translate(-cx, -cy); }
-    drawWindowContent(w, now);
+    try { drawWindowContent(w, env, M); } catch (e) { console.error(e); }
     drawChrome(w, 1, now);
     ctx.restore();
   }
@@ -527,6 +622,10 @@ addEventListener('keydown', e => {
   else if (e.key === 'f') $('full').click();
   else if (e.key === '?' || e.key === 'h') $('help').click();
 });
+const modeBar = $('modes');
+modeBar.innerHTML = ALL_MODES.map(m => `<button data-mode="${m.id}" aria-current="${m.id === state.mode}">${m.label}</button>`).join('');
+modeBar.addEventListener('click', e => { const b = e.target.closest('button[data-mode]'); if (b) setMode(b.dataset.mode); });
+{ const h = location.hash.slice(1); if (ALL_MODES.some(m => m.id === h)) { state.mode = ''; setMode(h); $('hint').classList.remove('on'); } }
 skullTex(); // draw the skull textures while the page is idle
 
 // test hook (used only by automated checks)
