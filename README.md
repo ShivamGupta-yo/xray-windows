@@ -25,7 +25,7 @@ Tap the **Mode** button at the bottom left of the toolbar. A panel opens with ev
 | Lilies | Lilies bloom from your fingertips when you open your hand; petals fall when you close it | hands |
 | Harp | Strings across the box that sound when a fingertip crosses them (pentatonic scale, made in the browser with Web Audio) | hands |
 | Arm Flap | Feathered wings along your arms that follow them; fast flaps shed feathers | body, hands |
-| Pinch Run | A small runner game: pinch (or tap the box) to jump over blocks | hands |
+| Pinch Run | A small runner game: pinch (or tap the box) to jump over blocks. The jump reaches almost three times the height of the tallest block, and a pinch made just before landing still counts | hands |
 | Hand Film | A film strip along the bottom of the box with the last few seconds of your hand | hands |
 | Kendama | A cup on your hand with a ball on a string; swing it up and catch it (counts catches) | hands |
 | Wall | A brick wall that your hands knock bricks out of; it rebuilds when it is gone | hands (body if visible) |
@@ -138,7 +138,7 @@ and open `http://localhost:8000` in Chrome, Edge or Safari.
 - The skull is a front-view drawing laid on a curved surface, not a 3D model. It follows nods, tilts and moderate turns; at large head turns (roughly beyond 45 degrees) the far side fades and the side of the skull looks flat.
 - The ribcage, spine and pelvis are drawn from the shoulder and hip points, so they show where the bones are roughly, not the person's real anatomy. When the hips are out of view, their position is guessed from the shoulder width.
 - Harp only makes sound after you have tapped or clicked something on the page (browsers block sound until then), and with the device's sound turned on.
-- In Pinch Run, pinching with one hand inside a box jumps instead of moving the box.
+- In Pinch Run, pinching with one hand inside a box jumps instead of moving the box. In a simulation with 0.1 to 0.3 seconds of tracking delay, pinching about half a second before a block reaches the runner cleared every block for 90 seconds; it has not been tried with a real camera.
 - Arm Flap needs your elbows and wrists in view, so step back from the camera.
 - Cloak needs a moment to learn what is behind you. Until you have moved a little, parts of you stay visible.
 - The person mask is 256 by 256 pixels, so its edges look soft or blocky on a large screen, and it sometimes picks up objects near you.

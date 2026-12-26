@@ -240,11 +240,15 @@ const armFlap = {
 };
 
 // ---------- Pinch Run ----------
+// Heights are in box heights, positions in box widths. The jump peaks at about 0.34 box heights,
+// while the tallest block is 0.12, so every block can be cleared with time to spare.
+const RUN = { jumpV: 1.75, gravity: 4.5, minH: 0.06, maxH: 0.12, minW: 0.025, maxW: 0.04, x0: 0.15, x1: 0.19, speed0: 0.28, speedUp: 0.005, speedMax: 0.55, buffer: 0.18 };
 const run = {
   id: 'pinchrun', label: 'Pinch Run', needs: {}, noPinchMove: true,
-  hint: 'A runner game plays inside each box. Pinch thumb and index finger (or tap) to jump.',
-  g: { y: 0, vy: 0, obs: [], t: 0, score: 0, best: 0, over: false, speed: 0.35, last: 0, next: 1 }, wasPinch: false,
-  jump() { const g = this.g; if (g.over) { Object.assign(g, { obs: [], t: 0, score: 0, over: false, speed: 0.35, next: 1 }); return; } if (g.y <= 0.001) g.vy = 1.55; },
+  hint: 'A runner game plays inside each box. Pinch thumb and index finger (or tap) to jump over the blocks.',
+  g: { y: 0, vy: 0, obs: [], t: 0, score: 0, best: 0, over: false, speed: RUN.speed0, last: 0, next: 1.6, want: -1 }, wasPinch: false,
+  reset() { Object.assign(this.g, { y: 0, vy: 0, obs: [], t: 0, score: 0, over: false, speed: RUN.speed0, next: 1.6, want: -1 }); },
+  jump() { const g = this.g; if (g.over) { this.reset(); return; } g.want = g.t; },
   frame(env) {
     const g = this.g, dt = Math.min(0.05, (env.now - (g.last || env.now)) / 1000); g.last = env.now;
     const pinch = env.hands.some(h => h.pinch);
@@ -252,14 +256,16 @@ const run = {
     this.wasPinch = pinch;
     if (env.tapped) this.jump();
     if (g.over) return;
-    g.t += dt; g.speed = 0.35 + g.t * 0.008;
-    g.vy -= 4.2 * dt; g.y = Math.max(0, g.y + g.vy * dt); if (g.y === 0) g.vy = Math.max(0, g.vy);
+    g.t += dt; g.speed = Math.min(RUN.speedMax, RUN.speed0 + g.t * RUN.speedUp);
+    // a jump asked for just before landing still happens when the runner touches down
+    if (g.y === 0 && g.want >= 0 && g.t - g.want <= RUN.buffer) { g.vy = RUN.jumpV; g.want = -1; }
+    g.vy -= RUN.gravity * dt; g.y = Math.max(0, g.y + g.vy * dt); if (g.y === 0) g.vy = 0;
     g.next -= dt;
-    if (g.next <= 0) { g.obs.push({ x: 1.1, h: 0.08 + Math.random() * 0.1, w: 0.03 + Math.random() * 0.03 }); g.next = 0.9 + Math.random() * 1.2; }
+    if (g.next <= 0) { g.obs.push({ x: 1.05, h: RUN.minH + Math.random() * (RUN.maxH - RUN.minH), w: RUN.minW + Math.random() * (RUN.maxW - RUN.minW) }); g.next = 1.1 + Math.random() * 1.2; }
     for (const o of g.obs) o.x -= g.speed * dt;
     g.obs = g.obs.filter(o => o.x > -0.1);
     g.score += dt * 10;
-    for (const o of g.obs) if (o.x < 0.2 && o.x + o.w > 0.14 && g.y * 0.45 < o.h) { g.over = true; g.best = Math.max(g.best, Math.floor(g.score)); }
+    for (const o of g.obs) if (o.x < RUN.x1 && o.x + o.w > RUN.x0 && g.y < o.h - 0.01) { g.over = true; g.best = Math.max(g.best, Math.floor(g.score)); }
   },
   box(env, r) {
     const { ctx, dpr } = env, g = this.g;
@@ -270,8 +276,8 @@ const run = {
     for (let i = 0; i < 12; i++) { const u = ((i / 12 - g.t * g.speed * 0.5) % 1 + 1) % 1; ctx.fillStyle = 'rgba(58,50,38,0.4)'; ctx.fillRect(X(u), ground + 6 * dpr, 6 * dpr, 2 * dpr); }
     ctx.fillStyle = '#e4572e';
     for (const o of g.obs) ctx.fillRect(X(o.x), ground - H(o.h), o.w * r.w, H(o.h));
-    // runner: a small stick figure
-    const cx = X(0.17), feet = ground - H(g.y * 0.45), s = Math.min(r.h * 0.12, 60 * dpr), ph = g.over ? 0 : Math.sin(g.t * 14);
+    // runner: a small stick figure, a little taller than the tallest block
+    const cx = X((RUN.x0 + RUN.x1) / 2), feet = ground - H(g.y), s = H(0.15), ph = g.over || g.y > 0 ? 0.6 : Math.sin(g.t * 14);
     ctx.strokeStyle = '#2b2b2b'; ctx.lineWidth = Math.max(2, s * 0.09); ctx.lineCap = 'round';
     const hip = { x: cx, y: feet - s * 0.5 }, neck = { x: cx + s * 0.05, y: feet - s * 0.95 };
     ctx.beginPath();
@@ -288,6 +294,7 @@ const run = {
     ctx.textAlign = 'left';
   },
 };
+export const RUN_TEST = { run, RUN };
 
 // ---------- Hand Film ----------
 const film = {
