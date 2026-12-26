@@ -79,14 +79,15 @@ fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1  models/hand_la
 - The camera image is processed in the browser tab. The page does not upload it.
 - MediaPipe's library contains code that sends usage statistics (which task ran and how long it took) to a Google address. `index.html` sets a Content Security Policy that only allows network requests to the site's own files, so those requests are blocked. The models and the engine are served from this repository, so the page does not depend on any outside server once it is loaded.
 
-## Put it on GitHub Pages
+## Where it is hosted
 
-1. Create a new repository (for example `xray-windows`) on GitHub. It must be public for GitHub Pages on a free account.
-2. Upload every file and folder from this folder, keeping the folder structure (`vendor/`, `vendor/wasm/`, `models/`). All files are under GitHub's 25 MB limit for uploads in the browser; the largest is the 13.8 MB `.wasm` file.
-3. In the repository, open **Settings → Pages**, set **Source** to "Deploy from a branch", pick `main` and `/ (root)`, and save.
-4. After a minute or two the site is at `https://<your-user-name>.github.io/<repository-name>/`. Camera access needs HTTPS, which GitHub Pages provides.
+- Live site: https://shivamgupta-yo.github.io/xray-windows/
+- Repository: https://github.com/ShivamGupta-yo/xray-windows (public)
+- GitHub Pages publishes the `gh-pages` branch. The `main` branch holds the same files.
 
-To update it later, replace the changed files in the repository; Pages republishes by itself.
+To update the site, change the files on `main`, then copy the same commit to `gh-pages` (for example `git push origin main:gh-pages`). Pages republishes within a minute or two. Camera access needs HTTPS, which GitHub Pages provides.
+
+To host a copy somewhere else, upload every file and folder from this repository, keeping the folder structure (`vendor/`, `vendor/wasm/`, `models/`). All files are under GitHub's 25 MB limit for browser uploads; the largest is the 13.8 MB `.wasm` file.
 
 ## Run it on your own computer
 
