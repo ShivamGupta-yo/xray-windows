@@ -1,5 +1,6 @@
 import { FilesetResolver, FaceLandmarker, HandLandmarker, PoseLandmarker, ImageSegmenter } from './vendor/vision_bundle.mjs';
 import { MODES } from './modes.js';
+import { MODES2, unlockAudio } from './modes2.js';
 import { SkullGL, headFrame, headAngles, skullPoint, drawHand, drawBody, skullTex } from './xray.js';
 
 const $ = id => document.getElementById(id);
@@ -264,7 +265,7 @@ function person() {
 const XRAY = { id: 'xray', label: 'X-ray', needs: { face: true, pose: true },
   hint: 'Pinch thumb and index finger on both hands and pull apart to draw a box. Or drag with the mouse.',
   frame: (env) => buildXray(env.now), box: (env, r, w) => drawXray(r) };
-const ALL_MODES = [MODES[0], MODES[1], XRAY, ...MODES.slice(2)];
+const ALL_MODES = [MODES[0], MODES[1], XRAY, ...MODES.slice(2), ...MODES2];
 const currentMode = () => ALL_MODES.find(m => m.id === state.mode) || XRAY;
 function modeNeeds() { return currentMode().needs || {}; }
 function setMode(id) {
@@ -320,6 +321,8 @@ out.addEventListener('pointerdown', e => {
     const b = closeBtn(w);
     if (x >= b.x && x <= b.x + b.s && y >= b.y && y <= b.y + b.s) { closeWin(w); return; }
   }
+  unlockAudio();
+  if (currentMode().id === 'pinchrun' && winAt(x, y)) { state.tapped = true; return; }
   out.setPointerCapture(e.pointerId);
   const w = winAt(x, y);
   drag = w ? { kind: 'move', w, x, y, ox0: w.x0, oy0: w.y0, ox1: w.x1, oy1: w.y1 } : { kind: 'draw', x, y };
@@ -379,7 +382,7 @@ function handGestures(now) {
     }
     if (pinching.length === 1) {
       const h = pinching[0];
-      if (!gest.one && now - h.pinchAt > 250) {
+      if (!gest.one && now - h.pinchAt > 250 && !currentMode().noPinchMove) {
         const w = winAt(h.at.x, h.at.y);
         gest.one = { label: h.label, w, x: h.at.x, y: h.at.y, ox0: w?.x0, oy0: w?.y0, ox1: w?.x1, oy1: w?.y1 };
       }
@@ -575,7 +578,8 @@ function loop(now) {
   const M = currentMode();
   const env = { ctx, W: state.W, H: state.H, dpr: state.dpr, now, face: fresh('face') ? state.face : [], hands: fresh('hands') ? state.hands : [],
     pose: fresh('pose') ? state.pose : null, seg: M.needs?.seg && fresh('seg') ? state.seg : null,
-    fade: reduced.matches ? 1 : ease(clamp((now - state.modeT) / 220, 0, 1)), drawVideo: drawVideoOn, scratch: () => scratchC };
+    fade: reduced.matches ? 1 : ease(clamp((now - state.modeT) / 220, 0, 1)), drawVideo: drawVideoOn, scratch: () => scratchC, tapped: state.tapped };
+  state.tapped = false;
   if (M.needs?.seg && !segTask) { $('perf').textContent = 'Loading the person mask…'; }
   if (live.length || M.frame) try { M.frame?.(env); } catch (e) { console.error(e); }
   if (M.before) M.before(env, live.map(w => { const a = progressOf(w, now), r = winPx(w); return a > 0 ? r : { x: 0, y: 0, w: 0, h: 0 }; }));
@@ -602,7 +606,7 @@ function showHint() {
   const h = $('hint'); h.classList.add('on');
   clearTimeout(hintTimer); hintTimer = setTimeout(() => h.classList.remove('on'), 9000);
 }
-$('go').addEventListener('click', startCamera);
+$('go').addEventListener('click', () => { unlockAudio(); startCamera(); });
 $('file').addEventListener('change', e => startFile(e.target.files[0]));
 $('file2').addEventListener('change', e => startFile(e.target.files[0]));
 $('clear').addEventListener('click', () => state.wins.forEach(closeWin));
@@ -624,7 +628,7 @@ addEventListener('keydown', e => {
 });
 const modeBar = $('modes');
 modeBar.innerHTML = ALL_MODES.map(m => `<button data-mode="${m.id}" aria-current="${m.id === state.mode}">${m.label}</button>`).join('');
-modeBar.addEventListener('click', e => { const b = e.target.closest('button[data-mode]'); if (b) setMode(b.dataset.mode); });
+modeBar.addEventListener('click', e => { const b = e.target.closest('button[data-mode]'); if (b) { unlockAudio(); setMode(b.dataset.mode); } });
 { const h = location.hash.slice(1); if (ALL_MODES.some(m => m.id === h)) { state.mode = ''; setMode(h); $('hint').classList.remove('on'); } }
 skullTex(); // draw the skull textures while the page is idle
 
