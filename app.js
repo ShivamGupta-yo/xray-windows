@@ -1,7 +1,7 @@
 import { FilesetResolver, FaceLandmarker, HandLandmarker, PoseLandmarker, ImageSegmenter } from './vendor/vision_bundle.mjs';
-import { MODES } from './modes.js';
-import { MODES2, unlockAudio } from './modes2.js';
-import { SkullGL, headFrame, headAngles, skullPoint, drawHand, drawBody, skullTex } from './xray.js';
+import { MODES } from './modes.js?v=20261226c';
+import { MODES2, unlockAudio } from './modes2.js?v=20261226c';
+import { SkullGL, headFrame, headAngles, skullPoint, drawHand, drawBody, skullTex } from './xray.js?v=20261226c';
 
 const $ = id => document.getElementById(id);
 const out = $('out'), ctx = out.getContext('2d');

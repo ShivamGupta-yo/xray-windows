@@ -117,7 +117,7 @@ fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1  models/hand_la
 - Repository: https://github.com/ShivamGupta-yo/xray-windows (public)
 - GitHub Pages publishes the `gh-pages` branch. The `main` branch holds the same files.
 
-To update the site, change the files on `main`, then copy the same commit to `gh-pages` (for example `git push origin main:gh-pages`). Pages republishes within a minute or two. Camera access needs HTTPS, which GitHub Pages provides.
+To update the site, change the files on `main`, then copy the same commit to `gh-pages` (for example `git push origin main:gh-pages`). Pages republishes within a minute or two. GitHub Pages lets browsers keep files for up to 10 minutes, so after each change bump the version string (`?v=...`) on `app.js` in `index.html` and on the `modes.js`, `modes2.js` and `xray.js` imports in `app.js`, and the `Version` line on the start screen. The start screen shows which version a browser has loaded. Camera access needs HTTPS, which GitHub Pages provides.
 
 To host a copy somewhere else, upload every file and folder from this repository, keeping the folder structure (`vendor/`, `vendor/wasm/`, `models/`). All files are under GitHub's 25 MB limit for browser uploads; the largest is the 13.8 MB `.wasm` file.
 
