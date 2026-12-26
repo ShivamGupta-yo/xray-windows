@@ -1,4 +1,4 @@
-// Second batch of modes: Moon, Lilies, Harp, Arm Flap, Pinch Run, Hand Film, Kendama, Wall.
+// Second batch of modes: Harp, Drums, Arm Flap, Pinch Run, Hand Film, Wall.
 // The original video only shows these names, so each design here is our own.
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -18,115 +18,6 @@ function handVel(env) {
   }
   return out;
 }
-
-// ---------- Moon ----------
-let moonTex = null;
-function makeMoon() {
-  const c = document.createElement('canvas'); c.width = c.height = 256;
-  const g = c.getContext('2d');
-  const gr = g.createRadialGradient(108, 100, 10, 128, 128, 126);
-  gr.addColorStop(0, '#fffbe8'); gr.addColorStop(0.7, '#e9e1c6'); gr.addColorStop(1, '#bdb39a');
-  g.fillStyle = gr; g.beginPath(); g.arc(128, 128, 124, 0, 7); g.fill();
-  const r = rng(5);
-  g.save(); g.beginPath(); g.arc(128, 128, 124, 0, 7); g.clip();
-  for (let i = 0; i < 26; i++) {
-    const x = 20 + r() * 216, y = 20 + r() * 216, s = 4 + r() * (i < 5 ? 34 : 14);
-    g.fillStyle = `rgba(120,110,90,${0.12 + r() * 0.18})`; g.beginPath(); g.arc(x, y, s, 0, 7); g.fill();
-    g.strokeStyle = 'rgba(255,250,230,0.25)'; g.lineWidth = 1.5; g.beginPath(); g.arc(x - 1, y - 1, s, 3.6, 5.6); g.stroke();
-  }
-  // the shadowed side
-  const sh = g.createLinearGradient(40, 0, 256, 0);
-  sh.addColorStop(0, 'rgba(10,12,30,0)'); sh.addColorStop(0.75, 'rgba(10,12,30,0.15)'); sh.addColorStop(1, 'rgba(10,12,30,0.55)');
-  g.fillStyle = sh; g.fillRect(0, 0, 256, 256);
-  g.restore();
-  return c;
-}
-const moon = {
-  id: 'moon', label: 'Moon', needs: {},
-  hint: 'Hold a moon between your thumb and index finger. Open them wider to make it bigger.',
-  stars: null,
-  box(env, r) {
-    const { ctx } = env;
-    if (!moonTex) moonTex = makeMoon();
-    ctx.fillStyle = 'rgba(6,10,30,0.5)'; ctx.fillRect(r.x, r.y, r.w, r.h);
-    if (!this.stars) { const q = rng(9); this.stars = Array.from({ length: 120 }, () => [q(), q(), q()]); }
-    ctx.fillStyle = 'white';
-    for (const [x, y, s] of this.stars) { ctx.globalAlpha = 0.25 + 0.5 * s * (0.6 + 0.4 * Math.sin(env.now / 600 + s * 20)); ctx.fillRect(r.x + x * r.w, r.y + y * r.h, 1.5 * env.dpr, 1.5 * env.dpr); }
-    ctx.globalAlpha = 1;
-    for (const h of env.hands) {
-      const a = h.pts[4], b = h.pts[8], c = mid(a, b), rad = Math.max(dist(a, b) / 2, handSize(h) * 0.12);
-      const glow = ctx.createRadialGradient(c.x, c.y, rad * 0.8, c.x, c.y, rad * 2.2);
-      glow.addColorStop(0, 'rgba(255,245,210,0.45)'); glow.addColorStop(1, 'rgba(255,245,210,0)');
-      ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(c.x, c.y, rad * 2.2, 0, 7); ctx.fill();
-      ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(Math.atan2(b.y - a.y, b.x - a.x) * 0.3);
-      ctx.drawImage(moonTex, -rad, -rad, rad * 2, rad * 2); ctx.restore();
-    }
-  },
-};
-
-// ---------- Lilies ----------
-function lily(ctx, x, y, size, open, rot, hue) {
-  if (open <= 0.02) return;
-  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
-  const L = size * open;
-  for (let layer = 0; layer < 2; layer++) {
-    for (let i = 0; i < 3; i++) {
-      ctx.save(); ctx.rotate((i / 3) * Math.PI * 2 + layer * Math.PI / 3);
-      const g = ctx.createLinearGradient(0, 0, 0, -L);
-      g.addColorStop(0, `hsla(${hue},80%,${layer ? 70 : 62}%,0.95)`); g.addColorStop(1, `hsla(${hue + 10},90%,96%,0.95)`);
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.moveTo(0, 0);
-      ctx.bezierCurveTo(L * 0.35, -L * 0.25, L * 0.28, -L * 0.8, 0, -L);
-      ctx.bezierCurveTo(-L * 0.28, -L * 0.8, -L * 0.35, -L * 0.25, 0, 0);
-      ctx.fill();
-      ctx.strokeStyle = `hsla(${hue},60%,45%,0.35)`; ctx.lineWidth = Math.max(1, L * 0.02);
-      ctx.beginPath(); ctx.moveTo(0, -L * 0.1); ctx.lineTo(0, -L * 0.8); ctx.stroke();
-      ctx.restore();
-    }
-  }
-  ctx.strokeStyle = 'rgba(120,90,30,0.9)'; ctx.lineWidth = Math.max(1, L * 0.025);
-  for (let i = 0; i < 6; i++) {
-    const a = i / 6 * Math.PI * 2 + 0.3, ex = Math.cos(a) * L * 0.45, ey = Math.sin(a) * L * 0.45;
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(ex, ey); ctx.stroke();
-    ctx.fillStyle = '#c0661f'; ctx.beginPath(); ctx.ellipse(ex, ey, L * 0.06, L * 0.03, a, 0, 7); ctx.fill();
-  }
-  ctx.restore();
-}
-const lilies = {
-  id: 'lilies', label: 'Lilies', needs: {},
-  hint: 'Open your hand and lilies bloom from your fingertips. Close it and the petals fall.',
-  bloom: new Map(), petals: [], last: 0,
-  frame(env) {
-    const dt = Math.min(0.05, (env.now - (this.last || env.now)) / 1000); this.last = env.now;
-    for (const h of env.hands) {
-      const s = handSize(h), tips = [4, 8, 12, 16, 20], base = [2, 5, 9, 13, 17];
-      tips.forEach((t, i) => {
-        const key = h.label + t, ext = dist(h.pts[t], h.pts[0]) / s;
-        const want = ext > (i === 0 ? 0.95 : 1.35) ? 1 : 0;
-        const b = this.bloom.get(key) ?? 0;
-        const nb = clamp(b + (want - b) * dt * 4, 0, 1);
-        if (b > 0.6 && nb < b && Math.random() < 0.3) this.petals.push({ x: h.pts[t].x, y: h.pts[t].y, vx: (Math.random() - 0.5) * 60, vy: 0, a: Math.random() * 6, s: s * 0.12, life: 0, hue: 330 + i * 8 });
-        this.bloom.set(key, nb);
-      });
-    }
-    for (const p of this.petals) { p.life += dt; p.vy += 120 * dt * env.dpr; p.x += (p.vx + Math.sin(p.life * 3 + p.a) * 40) * dt * env.dpr; p.y += p.vy * dt * 0.4; p.a += dt * 2; }
-    this.petals = this.petals.filter(p => p.life < 4).slice(-200);
-  },
-  box(env) {
-    const { ctx } = env;
-    for (const h of env.hands) {
-      const s = handSize(h);
-      [4, 8, 12, 16, 20].forEach((t, i) => {
-        const b = this.bloom.get(h.label + t) ?? 0, dir = Math.atan2(h.pts[t].y - h.pts[t - 1].y, h.pts[t].x - h.pts[t - 1].x) + Math.PI / 2;
-        lily(ctx, h.pts[t].x, h.pts[t].y, s * 0.42, b * (0.9 + 0.1 * Math.sin(env.now / 400 + i)), dir, 330 + i * 8);
-      });
-    }
-    for (const p of this.petals) {
-      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.globalAlpha = clamp(1 - p.life / 4, 0, 1);
-      ctx.fillStyle = `hsl(${p.hue},80%,82%)`; ctx.beginPath(); ctx.ellipse(0, 0, p.s * 0.35, p.s, 0, 0, 7); ctx.fill(); ctx.restore();
-    }
-  },
-};
 
 // ---------- Harp ----------
 let audio = null;
@@ -330,57 +221,127 @@ const film = {
   },
 };
 
-// ---------- Kendama ----------
-const kendama = {
-  id: 'kendama', label: 'Kendama', needs: {},
-  hint: 'A cup and ball hang from your hand. Swing the ball up and catch it in the cup.',
-  ball: null, caught: false, score: 0, last: 0, flash: 0,
-  frame(env) {
-    const h = env.hands[0]; const dt = Math.min(0.033, (env.now - (this.last || env.now)) / 1000); this.last = env.now;
-    const vel = handVel(env);
-    if (!h) { this.ball = null; return; }
-    const s = handSize(h), c = palm(h), up = { x: h.pts[9].x - h.pts[0].x, y: h.pts[9].y - h.pts[0].y }, ul = Math.hypot(up.x, up.y) || 1;
-    const cup = { x: c.x + up.x / ul * s * 0.9, y: c.y + up.y / ul * s * 0.9, r: s * 0.32 };
-    this.cup = cup; this.s = s;
-    const L = s * 1.8, g = 2600 * env.dpr * (s / (120 * env.dpr));
-    if (!this.ball) this.ball = { x: cup.x, y: cup.y + L, px: cup.x, py: cup.y + L };
-    const b = this.ball;
-    if (this.caught) {
-      const v = vel.get(h.label);
-      if (v && v.y < -1800 * env.dpr) { this.caught = false; b.px = cup.x - v.x * dt * 0.6; b.py = cup.y - v.y * dt * 0.6; }
-      else { b.x = b.px = cup.x; b.y = b.py = cup.y - cup.r * 0.6; return; }
-    }
-    // verlet step with gravity, then keep the string length
-    const vx = (b.x - b.px) * 0.995, vy = (b.y - b.py) * 0.995;
-    b.px = b.x; b.py = b.y; b.x += vx; b.y += vy + g * dt * dt;
-    const anchor = { x: cup.x, y: cup.y + cup.r * 0.4 }, dx = b.x - anchor.x, dy = b.y - anchor.y, d = Math.hypot(dx, dy);
-    if (d > L) { b.x = anchor.x + dx / d * L; b.y = anchor.y + dy / d * L; }
-    // caught: falling ball reaches the cup's opening
-    if (b.y - b.py > 0 && Math.abs(b.x - cup.x) < cup.r * 0.8 && Math.abs(b.y - (cup.y - cup.r * 0.6)) < cup.r * 0.5) { this.caught = true; this.score++; this.flash = env.now; }
+// ---------- Drums ----------
+// Six pads in the box. A fingertip that comes down onto a pad (or stops sharply on it) plays it.
+// Every sound is made in the browser with Web Audio; no recorded samples are used.
+let noiseBuf = null;
+function noise() {
+  if (!noiseBuf) { noiseBuf = audio.createBuffer(1, audio.sampleRate, audio.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const n = audio.createBufferSource(); n.buffer = noiseBuf; return n;
+}
+function env(g, t, peak, decay) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.001, peak), t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + decay); }
+function noiseHit(t, v, type, freq, q, decay, peak) {
+  const n = noise(), f = audio.createBiquadFilter(), g = audio.createGain();
+  f.type = type; f.frequency.value = freq; f.Q.value = q;
+  n.connect(f); f.connect(g); g.connect(audio.destination); env(g, t, peak * v, decay);
+  n.start(t, Math.random() * 0.5); n.stop(t + decay + 0.05);
+}
+function toneHit(t, v, f0, f1, decay, peak, type = 'sine') {
+  const o = audio.createOscillator(), g = audio.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + decay * 0.6);
+  o.connect(g); g.connect(audio.destination); env(g, t, peak * v, decay);
+  o.start(t); o.stop(t + decay + 0.05);
+}
+const SOUNDS = {
+  kick: (t, v) => { toneHit(t, v, 150, 42, 0.45, 1.0); noiseHit(t, v, 'lowpass', 1200, 0.7, 0.02, 0.25); },
+  snare: (t, v) => { noiseHit(t, v, 'highpass', 1400, 0.7, 0.2, 0.55); toneHit(t, v, 220, 160, 0.12, 0.35, 'triangle'); },
+  hihat: (t, v) => noiseHit(t, v, 'highpass', 7500, 0.7, 0.06, 0.4),
+  crash: (t, v) => { noiseHit(t, v, 'highpass', 4500, 0.5, 1.4, 0.35); noiseHit(t, v, 'bandpass', 9000, 0.8, 0.9, 0.2); },
+  ride: (t, v) => { noiseHit(t, v, 'bandpass', 6000, 2, 0.7, 0.18); toneHit(t, v, 3100, 2900, 0.6, 0.06); },
+  tom: (t, v) => toneHit(t, v, 190, 110, 0.35, 0.8),
+};
+function playDrum(id, v) {
+  if (!audio || audio.state !== 'running') return;
+  try { SOUNDS[id](audio.currentTime + 0.005, clamp(v, 0.25, 1)); } catch (e) { console.error(e); }
+}
+// pad layout in box fractions: x, y, radius (as a fraction of the box's smaller side)
+const PADS = [
+  { id: 'crash', label: 'Crash', x: 0.17, y: 0.3, r: 0.17, hue: 45 },
+  { id: 'tom', label: 'Tom', x: 0.5, y: 0.26, r: 0.14, hue: 200 },
+  { id: 'ride', label: 'Ride', x: 0.83, y: 0.3, r: 0.17, hue: 40 },
+  { id: 'hihat', label: 'Hi-hat', x: 0.18, y: 0.72, r: 0.15, hue: 50 },
+  { id: 'snare', label: 'Snare', x: 0.5, y: 0.72, r: 0.16, hue: 0 },
+  { id: 'kick', label: 'Kick', x: 0.82, y: 0.72, r: 0.17, hue: 270 },
+];
+const drums = {
+  id: 'drums', label: 'Drums', needs: {}, noPinchMove: true, taps: true,
+  hint: 'Strike the pads with a quick downward flick of your fingertips, or tap them. Turn your sound on.',
+  tips: new Map(), lit: new Map(), cool: new Map(), seenFrame: new Map(), hits: 0,
+  padsIn(r) {
+    const m = Math.min(r.w, r.h);
+    return PADS.map(p => ({ ...p, cx: r.x + p.x * r.w, cy: r.y + p.y * r.h, rx: p.r * m * 1.25, ry: p.r * m * 0.8 }));
   },
-  box(env, r) {
-    const { ctx, dpr } = env;
-    if (this.cup && this.ball) {
-      const c = this.cup, b = this.ball, s = this.s;
-      ctx.strokeStyle = 'rgba(240,235,220,0.9)'; ctx.lineWidth = 1.5 * dpr;
-      ctx.beginPath(); ctx.moveTo(c.x, c.y + c.r * 0.4); ctx.quadraticCurveTo((c.x + b.x) / 2, Math.max(c.y, b.y) + s * 0.2, b.x, b.y); ctx.stroke();
-      // cup
-      const g = ctx.createLinearGradient(c.x - c.r, 0, c.x + c.r, 0);
-      g.addColorStop(0, '#7a4a22'); g.addColorStop(0.5, '#c58b4e'); g.addColorStop(1, '#6b3d1a');
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.moveTo(c.x - c.r, c.y - c.r * 0.6); ctx.quadraticCurveTo(c.x - c.r * 0.9, c.y + c.r * 0.5, c.x - c.r * 0.25, c.y + c.r * 0.6);
-      ctx.lineTo(c.x - c.r * 0.18, c.y + c.r * 1.6); ctx.lineTo(c.x + c.r * 0.18, c.y + c.r * 1.6); ctx.lineTo(c.x + c.r * 0.25, c.y + c.r * 0.6);
-      ctx.quadraticCurveTo(c.x + c.r * 0.9, c.y + c.r * 0.5, c.x + c.r, c.y - c.r * 0.6); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#3a2010'; ctx.beginPath(); ctx.ellipse(c.x, c.y - c.r * 0.6, c.r, c.r * 0.25, 0, 0, 7); ctx.fill();
-      // ball
-      const br = c.r * 0.75, bg = ctx.createRadialGradient(b.x - br * 0.35, b.y - br * 0.35, br * 0.1, b.x, b.y, br);
-      bg.addColorStop(0, '#ff8f7a'); bg.addColorStop(1, '#b3121f');
-      ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(b.x, b.y, br, 0, 7); ctx.fill();
-      const f = clamp(1 - (env.now - this.flash) / 500, 0, 1);
-      if (f > 0) { ctx.strokeStyle = `rgba(255,230,120,${f})`; ctx.lineWidth = 3 * dpr; ctx.beginPath(); ctx.arc(c.x, c.y - c.r * 0.6, c.r * (1.2 + (1 - f)), 0, 7); ctx.stroke(); }
+  inside(p, pt) { return ((pt.x - p.cx) / p.rx) ** 2 + ((pt.y - p.cy) / p.ry) ** 2 <= 1; },
+  strike(w, p, v, now) { this.lit.set(w.id + p.id, { t: now, v }); this.hits++; playDrum(p.id, v); },
+  box(env, r, w) {
+    const { ctx, dpr, now } = env, pads = this.padsIn(r);
+    // fingertips: index and middle tips of each hand. Only look for hits when the tracker has a new frame:
+    // the screen redraws more often than the camera, and a repeated position would look like a sudden stop.
+    const fresh = this.seenFrame.get(w.id) !== env.handFrame;
+    this.seenFrame.set(w.id, env.handFrame);
+    if (fresh) for (const h of env.hands) {
+      const size = handSize(h);
+      for (const k of [8, 12]) {
+        const key = `${w.id}:${h.label}:${k}`, p = h.pts[k], q = this.tips.get(key);
+        // armed: this fingertip may play a pad. It disarms after a hit and re-arms when it moves up or leaves the pads,
+        // so one downward stroke plays once however slow the camera is.
+        const cur = { x: p.x, y: p.y, t: now, vy: 0, pad: null, armed: q ? q.armed : true };
+        // a jump of more than a few hand lengths in one frame is the tracker losing and re-finding the hand, not a strike
+        if (q && (Math.hypot(p.x - q.x, p.y - q.y) / size > 4 || now - q.t > 700)) { this.tips.set(key, { ...cur, armed: true }); continue; }
+        if (q) {
+          const dt = Math.max(0.016, (now - q.t) / 1000);
+          cur.vy = (p.y - q.y) / dt / size; // hand lengths per second, positive = moving down
+          let pad = pads.find(pd => this.inside(pd, p));
+          cur.pad = pad?.id || null;
+          // a fast flick can pass through a pad between two camera frames: look along the path too
+          let passed = false;
+          if (!pad && cur.vy > 2.2) {
+            pad = pads.find(pd => !this.inside(pd, q) && [0.25, 0.5, 0.75].some(t => this.inside(pd, { x: q.x + (p.x - q.x) * t, y: q.y + (p.y - q.y) * t })));
+            passed = !!pad;
+          }
+          const ck = `${w.id}:${h.label}:${pad?.id}`;
+          if (cur.vy < -0.8 || (!cur.pad && !passed)) cur.armed = true;
+          if (pad && cur.armed && now - (this.cool.get(ck) || 0) > 140) {
+            // a hit: coming down into the pad fast, or a fast downward move that suddenly stops on the pad
+            const entering = (passed || q.pad !== pad.id) && cur.vy > 2.2;
+            const stopping = q.pad === pad.id && q.vy > 3.0 && cur.vy < q.vy * 0.35;
+            if ((entering || stopping) && this.debug) this.debug.push({ key, pad: pad.id, entering, stopping, passed, vy: +cur.vy.toFixed(1), qvy: +q.vy.toFixed(1), dt: Math.round(now - q.t), t: Math.round(now) });
+            if (entering || stopping) {
+              const v = clamp((entering ? cur.vy : q.vy) / 9, 0.3, 1);
+              this.strike(w, pad, v, now); this.cool.set(ck, now); cur.armed = false;
+              // the other fingertip of the same hand is part of the same strike
+              for (const k2 of [8, 12]) { const o = this.tips.get(`${w.id}:${h.label}:${k2}`); if (o) o.armed = false; }
+            }
+          }
+        }
+        this.tips.set(key, cur);
+      }
     }
-    ctx.fillStyle = 'white'; ctx.font = `600 ${16 * dpr}px Inter, system-ui, sans-serif`;
-    ctx.fillText(`Catches ${this.score}`, r.x + 12 * dpr, r.y + r.h - 14 * dpr);
+    if (env.tapAt) { const pad = pads.find(pd => this.inside(pd, env.tapAt)); if (pad) this.strike(w, pad, 0.8, now); }
+    ctx.fillStyle = 'rgba(8,6,14,0.5)'; ctx.fillRect(r.x, r.y, r.w, r.h);
+    for (const p of pads) {
+      const l = this.lit.get(w.id + p.id), age = l ? (now - l.t) / 1000 : 9, glow = clamp(1 - age / 0.25, 0, 1) * (l?.v ?? 0);
+      const cym = p.id === 'crash' || p.id === 'ride' || p.id === 'hihat';
+      ctx.save();
+      ctx.beginPath(); ctx.ellipse(p.cx, p.cy, p.rx, p.ry, 0, 0, 7);
+      const g = ctx.createRadialGradient(p.cx, p.cy - p.ry * 0.3, 2, p.cx, p.cy, p.rx);
+      if (cym) { g.addColorStop(0, `hsla(${p.hue},70%,${70 + glow * 25}%,${0.55 + glow * 0.35})`); g.addColorStop(1, `hsla(${p.hue},55%,${38 + glow * 30}%,${0.45 + glow * 0.35})`); }
+      else { g.addColorStop(0, `rgba(245,242,235,${0.5 + glow * 0.4})`); g.addColorStop(1, `hsla(${p.hue},10%,${62 + glow * 30}%,${0.45 + glow * 0.4})`); }
+      ctx.fillStyle = g; ctx.fill();
+      ctx.lineWidth = (cym ? 1.5 : 5) * dpr; ctx.strokeStyle = cym ? `hsla(${p.hue},60%,30%,0.9)` : `hsla(${p.hue},65%,${40 + glow * 30}%,0.95)`;
+      ctx.stroke();
+      if (glow > 0 && !env.reduced) {
+        ctx.lineWidth = 2 * dpr; ctx.strokeStyle = `rgba(255,255,255,${glow})`;
+        ctx.beginPath(); ctx.ellipse(p.cx, p.cy, p.rx * (1 + (1 - glow) * 0.15), p.ry * (1 + (1 - glow) * 0.15), 0, 0, 7); ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 4 * dpr; ctx.font = `600 ${Math.max(12, p.ry * 0.28)}px Inter, system-ui, sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(p.label, p.cx, p.cy);
+      ctx.restore();
+    }
+    // stick tips
+    for (const h of env.hands) for (const k of [8, 12]) {
+      const p = h.pts[k]; ctx.fillStyle = 'rgba(255,240,210,0.95)'; ctx.beginPath(); ctx.arc(p.x, p.y, 5 * dpr, 0, 7); ctx.fill();
+    }
   },
 };
 
@@ -431,4 +392,5 @@ const wall = {
   },
 };
 
-export const MODES2 = [moon, lilies, harp, armFlap, run, film, kendama, wall];
+export const MODES2 = [harp, drums, armFlap, run, film, wall];
+export const DRUM_TEST = { drums, PADS, audioState: () => audio?.state || 'none' };

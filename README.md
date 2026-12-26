@@ -5,7 +5,7 @@ A webcam page that runs entirely in the browser. You draw boxes in the air (or w
 It was inspired by a screen recording of someone else's webcam app. Nothing from that app was copied: the name, the look of the skull and bones, the code and the layout here are our own.
 
 - Started: 26 December 2026
-- Status: 16 modes exist (list below). Huss and ASL from the original toolbar are not built (see below).
+- Status: 14 modes (list below). On 26 December Moon, Lilies and Kendama were removed at Shivam's request and an air drum kit (Drums) was added.
 
 ## Modes
 
@@ -21,13 +21,11 @@ Tap the **Mode** button at the bottom left of the toolbar. A panel opens with ev
 | Cloak | You turn invisible: the background learned while you move is drawn over you | person mask, hands |
 | Clones | Fading copies of you follow a fraction of a second behind | person mask, hands |
 | Cutouts | You as a paper cut-out with a white border on a coloured card | person mask, hands |
-| Moon | A glowing moon held between your thumb and index finger; it grows as you open them | hands |
-| Lilies | Lilies bloom from your fingertips when you open your hand; petals fall when you close it | hands |
 | Harp | Strings across the box that sound when a fingertip crosses them (pentatonic scale, made in the browser with Web Audio) | hands |
+| Drums | An air drum kit: crash, tom, ride, hi-hat, snare and kick pads. A quick downward flick of an index or middle fingertip onto a pad plays it, louder for faster strikes; tapping a pad also plays it. Both hands can play at once. Sounds are made in the browser with Web Audio, with no recorded samples | hands |
 | Arm Flap | Feathered wings along your arms that follow them; fast flaps shed feathers | body, hands |
 | Pinch Run | A small runner game: pinch (or tap the box) to jump over blocks. The jump reaches almost three times the height of the tallest block, and a pinch made just before landing still counts | hands |
 | Hand Film | A film strip along the bottom of the box with the last few seconds of your hand | hands |
-| Kendama | A cup on your hand with a ball on a string; swing it up and catch it (counts catches) | hands |
 | Wall | A brick wall that your hands knock bricks out of; it rebuilds when it is gone | hands (body if visible) |
 
 The hand tracker always runs, because boxes are drawn and moved with your hands. A mode only runs the other trackers it needs, so lighter modes run faster.
@@ -73,7 +71,7 @@ If the trackers get slow (more than about 45 ms per frame together), the face an
 | `app.js` | Camera and video input, tracking, boxes, gestures, drawing each frame |
 | `xray.js` | Skull drawing and its WebGL placement, hand bones, body bones |
 | `modes.js` | Frame, Tracking, Face, Smoke, Cloak, Clones and Cutouts |
-| `modes2.js` | Moon, Lilies, Harp, Arm Flap, Pinch Run, Hand Film, Kendama and Wall |
+| `modes2.js` | Harp, Drums, Arm Flap, Pinch Run, Hand Film and Wall |
 | `vendor/vision_bundle.mjs` | MediaPipe Tasks Vision 1.5.0 (JavaScript) |
 | `vendor/wasm/vision_wasm_internal.js`, `.wasm` | MediaPipe Tasks Vision 1.5.0 (tracking engine) |
 | `vendor/LICENSE-mediapipe.txt` | Apache License 2.0 text shipped with MediaPipe |
@@ -139,7 +137,8 @@ and open `http://localhost:8000` in Chrome, Edge or Safari.
 - Phones will be slower than laptops, because three trackers run on every frame.
 - The skull is a front-view drawing laid on a curved surface, not a 3D model. It follows nods, tilts and moderate turns; at large head turns (roughly beyond 45 degrees) the far side fades and the side of the skull looks flat.
 - The ribcage, spine and pelvis are drawn from the shoulder and hip points, so they show where the bones are roughly, not the person's real anatomy. When the hips are out of view, their position is guessed from the shoulder width.
-- Harp only makes sound after you have tapped or clicked something on the page (browsers block sound until then), and with the device's sound turned on.
+- Drums: in a test of the hit logic with simulated hands at camera speeds from 8 to 60 frames a second, each strike played its pad once, four strikes in a row played four times, two hands hit two pads at once, slow movement or a resting hand with tracking jitter played nothing, and a gentle strike still played. It has not been tried with a real camera, so how hard you need to flick may need tuning.
+- Harp and Drums only make sound after you have tapped or clicked something on the page (browsers block sound until then), and with the device's sound turned on.
 - In Pinch Run, pinching with one hand inside a box jumps instead of moving the box. In a simulation with 0.1 to 0.3 seconds of tracking delay, pinching about half a second before a block reaches the runner cleared every block for 90 seconds; it has not been tried with a real camera.
 - Arm Flap needs your elbows and wrists in view, so step back from the camera.
 - Cloak needs a moment to learn what is behind you. Until you have moved a little, parts of you stay visible.

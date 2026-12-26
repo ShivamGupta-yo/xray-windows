@@ -1,7 +1,7 @@
 import { FilesetResolver, FaceLandmarker, HandLandmarker, PoseLandmarker, ImageSegmenter } from './vendor/vision_bundle.mjs';
-import { MODES } from './modes.js?v=20261226e';
-import { MODES2, unlockAudio } from './modes2.js?v=20261226e';
-import { SkullGL, headFrame, headAngles, skullPoint, drawHand, drawBody, skullTex } from './xray.js?v=20261226e';
+import { MODES } from './modes.js?v=20261226f';
+import { MODES2, unlockAudio } from './modes2.js?v=20261226f';
+import { SkullGL, headFrame, headAngles, skullPoint, drawHand, drawBody, skullTex } from './xray.js?v=20261226f';
 
 const $ = id => document.getElementById(id);
 const out = $('out'), ctx = out.getContext('2d');
@@ -324,7 +324,7 @@ out.addEventListener('pointerdown', e => {
     if (x >= b.x && x <= b.x + b.s && y >= b.y && y <= b.y + b.s) { closeWin(w); return; }
   }
   unlockAudio();
-  if (currentMode().id === 'pinchrun' && winAt(x, y)) { state.tapped = true; return; }
+  if ((currentMode().id === 'pinchrun' || currentMode().taps) && winAt(x, y)) { state.tapped = true; state.tapAt = { x, y }; return; }
   out.setPointerCapture(e.pointerId);
   const w = winAt(x, y);
   drag = w ? { kind: 'move', w, x, y, ox0: w.x0, oy0: w.y0, ox1: w.x1, oy1: w.y1 } : { kind: 'draw', x, y };
@@ -598,8 +598,8 @@ function loop(now) {
   const M = currentMode();
   const env = { ctx, W: state.W, H: state.H, dpr: state.dpr, now, face: fresh('face') ? state.face : [], hands: fresh('hands') ? state.hands : [],
     pose: fresh('pose') ? state.pose : null, seg: M.needs?.seg && fresh('seg') ? state.seg : null,
-    fade: reduced.matches ? 1 : ease(clamp((now - state.modeT) / 220, 0, 1)), drawVideo: drawVideoOn, scratch: () => scratchC, tapped: state.tapped };
-  state.tapped = false;
+    fade: reduced.matches ? 1 : ease(clamp((now - state.modeT) / 220, 0, 1)), drawVideo: drawVideoOn, scratch: () => scratchC, tapped: state.tapped, tapAt: state.tapAt, reduced: reduced.matches, handFrame: state.seen.hands };
+  state.tapped = false; state.tapAt = null;
   if (M.needs?.seg && !segTask) { $('perf').textContent = 'Loading the person mask…'; }
   if (live.length || M.frame) try { M.frame?.(env); } catch (e) { console.error(e); }
   if (M.before) M.before(env, live.map(w => { const a = progressOf(w, now), r = winPx(w); return a > 0 ? r : { x: 0, y: 0, w: 0, h: 0 }; }));
@@ -650,9 +650,9 @@ addEventListener('keydown', e => {
 const DESC = {
   frame: 'Dims everything outside your boxes', boxes: 'Shows the points the trackers follow', xray: 'Skull, hand bones, ribs and spine',
   face: 'A glowing wire mesh over your face', smoke: 'Smoke from your fingertips and mouth', cloak: 'You turn invisible',
-  clones: 'Copies of you follow behind', cutouts: 'You as a paper cut-out', moon: 'Hold a moon between two fingers',
-  lilies: 'Flowers bloom from your fingertips', harp: 'Play strings with your fingertips (sound)', armflap: 'Wings on your arms; step back',
-  pinchrun: 'Runner game: pinch or tap to jump', handfilm: 'A film strip of your hand', kendama: 'Catch the ball in the cup', wall: 'Knock bricks out of a wall',
+  clones: 'Copies of you follow behind', cutouts: 'You as a paper cut-out',
+  harp: 'Play strings with your fingertips (sound)', armflap: 'Wings on your arms; step back',
+  pinchrun: 'Runner game: pinch or tap to jump', handfilm: 'A film strip of your hand', drums: 'Air drum kit: strike or tap the pads (sound)', wall: 'Knock bricks out of a wall',
 };
 const grid = $('modegrid');
 grid.innerHTML = ALL_MODES.map(m => `<button data-mode="${m.id}" aria-current="${m.id === state.mode}"><b>${m.label}</b><span>${DESC[m.id] || ''}</span></button>`).join('');
