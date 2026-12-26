@@ -1,7 +1,7 @@
 import { FilesetResolver, FaceLandmarker, HandLandmarker, PoseLandmarker, ImageSegmenter } from './vendor/vision_bundle.mjs';
-import { MODES } from './modes.js?v=20261226f';
-import { MODES2, unlockAudio } from './modes2.js?v=20261226f';
-import { SkullGL, headFrame, headAngles, skullPoint, drawHand, drawBody, skullTex } from './xray.js?v=20261226f';
+import { MODES } from './modes.js?v=20261226g';
+import { MODES2, unlockAudio } from './modes2.js?v=20261226g';
+import { SkullGL, headFrame, headAngles, skullPoint, drawHand, drawBody, skullTex } from './xray.js?v=20261226g';
 
 const $ = id => document.getElementById(id);
 const out = $('out'), ctx = out.getContext('2d');
@@ -651,8 +651,8 @@ const DESC = {
   frame: 'Dims everything outside your boxes', boxes: 'Shows the points the trackers follow', xray: 'Skull, hand bones, ribs and spine',
   face: 'A glowing wire mesh over your face', smoke: 'Smoke from your fingertips and mouth', cloak: 'You turn invisible',
   clones: 'Copies of you follow behind', cutouts: 'You as a paper cut-out',
-  harp: 'Play strings with your fingertips (sound)', armflap: 'Wings on your arms; step back',
-  pinchrun: 'Runner game: pinch or tap to jump', handfilm: 'A film strip of your hand', drums: 'Air drum kit: strike or tap the pads (sound)', wall: 'Knock bricks out of a wall',
+  harp: 'Play strings with your fingertips (sound)', stars: 'Your hands and body as stars', armflap: 'Wings on your arms; step back',
+  pinchrun: 'Runner game: pinch or tap to jump', handfilm: 'A film strip of your hand', wall: 'Knock bricks out of a wall',
 };
 const grid = $('modegrid');
 grid.innerHTML = ALL_MODES.map(m => `<button data-mode="${m.id}" aria-current="${m.id === state.mode}"><b>${m.label}</b><span>${DESC[m.id] || ''}</span></button>`).join('');

@@ -1,4 +1,4 @@
-// Second batch of modes: Harp, Drums, Arm Flap, Pinch Run, Hand Film, Wall.
+// Second batch of modes: Harp, Constellation, Arm Flap, Pinch Run, Hand Film, Wall.
 // The original video only shows these names, so each design here is our own.
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -221,129 +221,159 @@ const film = {
   },
 };
 
-// ---------- Drums ----------
-// Six pads in the box. A fingertip that comes down onto a pad (or stops sharply on it) plays it.
-// Every sound is made in the browser with Web Audio; no recorded samples are used.
-let noiseBuf = null;
-function noise() {
-  if (!noiseBuf) { noiseBuf = audio.createBuffer(1, audio.sampleRate, audio.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
-  const n = audio.createBufferSource(); n.buffer = noiseBuf; return n;
+// ---------- Constellation ----------
+// Your hands and body become stars joined by faint lines. Stars brighten and leave sparkles when they move fast,
+// matching fingertips of your two hands link up as they come close, and touching fingertips gives a small burst.
+const STAR_HAND = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12],
+  [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [17, 18], [18, 19], [19, 20], [0, 17]];
+// body points from the pose tracker; 33 is a made-up neck point halfway between the shoulders
+const STAR_BODY = [0, 2, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 33];
+const STAR_BODY_LINKS = [[7, 2], [2, 0], [0, 5], [5, 8], [9, 10], [0, 33], [33, 11], [33, 12], [11, 13], [13, 15], [12, 14], [14, 16],
+  [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28]];
+const TIPS = [4, 8, 12, 16, 20];
+let starSprite = null;
+function sprite() {
+  if (starSprite) return starSprite;
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.12, 'rgba(235,242,255,0.95)');
+  gr.addColorStop(0.35, 'rgba(150,185,255,0.35)'); gr.addColorStop(1, 'rgba(90,120,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  return (starSprite = c);
 }
-function env(g, t, peak, decay) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.001, peak), t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + decay); }
-function noiseHit(t, v, type, freq, q, decay, peak) {
-  const n = noise(), f = audio.createBiquadFilter(), g = audio.createGain();
-  f.type = type; f.frequency.value = freq; f.Q.value = q;
-  n.connect(f); f.connect(g); g.connect(audio.destination); env(g, t, peak * v, decay);
-  n.start(t, Math.random() * 0.5); n.stop(t + decay + 0.05);
-}
-function toneHit(t, v, f0, f1, decay, peak, type = 'sine') {
-  const o = audio.createOscillator(), g = audio.createGain();
-  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + decay * 0.6);
-  o.connect(g); g.connect(audio.destination); env(g, t, peak * v, decay);
-  o.start(t); o.stop(t + decay + 0.05);
-}
-const SOUNDS = {
-  kick: (t, v) => { toneHit(t, v, 150, 42, 0.45, 1.0); noiseHit(t, v, 'lowpass', 1200, 0.7, 0.02, 0.25); },
-  snare: (t, v) => { noiseHit(t, v, 'highpass', 1400, 0.7, 0.2, 0.55); toneHit(t, v, 220, 160, 0.12, 0.35, 'triangle'); },
-  hihat: (t, v) => noiseHit(t, v, 'highpass', 7500, 0.7, 0.06, 0.4),
-  crash: (t, v) => { noiseHit(t, v, 'highpass', 4500, 0.5, 1.4, 0.35); noiseHit(t, v, 'bandpass', 9000, 0.8, 0.9, 0.2); },
-  ride: (t, v) => { noiseHit(t, v, 'bandpass', 6000, 2, 0.7, 0.18); toneHit(t, v, 3100, 2900, 0.6, 0.06); },
-  tom: (t, v) => toneHit(t, v, 190, 110, 0.35, 0.8),
-};
-function playDrum(id, v) {
-  if (!audio || audio.state !== 'running') return;
-  try { SOUNDS[id](audio.currentTime + 0.005, clamp(v, 0.25, 1)); } catch (e) { console.error(e); }
-}
-// pad layout in box fractions: x, y, radius (as a fraction of the box's smaller side)
-const PADS = [
-  { id: 'crash', label: 'Crash', x: 0.17, y: 0.3, r: 0.17, hue: 45 },
-  { id: 'tom', label: 'Tom', x: 0.5, y: 0.26, r: 0.14, hue: 200 },
-  { id: 'ride', label: 'Ride', x: 0.83, y: 0.3, r: 0.17, hue: 40 },
-  { id: 'hihat', label: 'Hi-hat', x: 0.18, y: 0.72, r: 0.15, hue: 50 },
-  { id: 'snare', label: 'Snare', x: 0.5, y: 0.72, r: 0.16, hue: 0 },
-  { id: 'kick', label: 'Kick', x: 0.82, y: 0.72, r: 0.17, hue: 270 },
-];
-const drums = {
-  id: 'drums', label: 'Drums', needs: {}, noPinchMove: true, taps: true,
-  hint: 'Strike the pads with a quick downward flick of your fingertips, or tap them. Turn your sound on.',
-  tips: new Map(), lit: new Map(), cool: new Map(), seenFrame: new Map(), hits: 0,
-  padsIn(r) {
-    const m = Math.min(r.w, r.h);
-    return PADS.map(p => ({ ...p, cx: r.x + p.x * r.w, cy: r.y + p.y * r.h, rx: p.r * m * 1.25, ry: p.r * m * 0.8 }));
+const stars = {
+  id: 'stars', label: 'Constellation', needs: { pose: true },
+  hint: 'Your hands and body turn into stars. Move quickly to make them sparkle, and bring your fingertips together to link your hands.',
+  groups: new Map(), sparks: [], skies: new Map(), near: new Map(), last: 0,
+  targets(env) {
+    const out = new Map();
+    for (const h of env.hands) out.set('h:' + h.label, { pts: h.pts.map(p => ({ x: p.x, y: p.y, on: true })), size: handSize(h), hand: true });
+    const P = env.pose;
+    if (P && P[11].v > 0.5 && P[12].v > 0.5) {
+      const pts = P.map(p => ({ x: p.x, y: p.y, on: p.v > 0.5 }));
+      pts[33] = { x: (P[11].x + P[12].x) / 2, y: (P[11].y + P[12].y) / 2, on: true };
+      // with hands tracked, the pose wrists still anchor the arms, the hands draw themselves
+      out.set('body', { pts, size: dist(P[11], P[12]) * 0.6, hand: false });
+    }
+    return out;
   },
-  inside(p, pt) { return ((pt.x - p.cx) / p.rx) ** 2 + ((pt.y - p.cy) / p.ry) ** 2 <= 1; },
-  strike(w, p, v, now) { this.lit.set(w.id + p.id, { t: now, v }); this.hits++; playDrum(p.id, v); },
+  frame(env) {
+    const dt = clamp((env.now - (this.last || env.now)) / 1000, 0, 0.1); this.last = env.now;
+    const k = 1 - Math.exp(-dt / 0.045); // follow the tracker smoothly between camera frames
+    const tg = this.targets(env);
+    for (const [key, t] of tg) {
+      let g = this.groups.get(key);
+      if (!g || g.a < 0.05 || g.pts.length !== t.pts.length) {
+        g = { pts: t.pts.map(p => ({ ...p, sp: 0 })), a: g?.a || 0, size: t.size, hand: t.hand };
+        this.groups.set(key, g);
+      }
+      g.size = t.size; g.live = true;
+      t.pts.forEach((p, i) => {
+        const d = g.pts[i]; if (!p) return;
+        const nx = d.x + (p.x - d.x) * k, ny = d.y + (p.y - d.y) * k;
+        const v = dt > 0 ? Math.hypot(nx - d.x, ny - d.y) / dt / (t.size || 1) : 0; // hand lengths per second
+        d.sp += (v - d.sp) * Math.min(1, dt / 0.08); d.x = nx; d.y = ny; d.on = p.on;
+      });
+    }
+    for (const [key, g] of this.groups) {
+      if (!tg.has(key)) g.live = false;
+      g.a += ((g.live ? 1 : 0) - g.a) * (1 - Math.exp(-dt / 0.12));
+      if (!g.live && g.a < 0.01) this.groups.delete(key);
+    }
+    if (env.reduced) { this.sparks.length = 0; return; }
+    // sparkles from fast fingertips and wrists
+    for (const g of this.groups.values()) {
+      if (!g.live) continue;
+      for (const i of g.hand ? TIPS : [15, 16]) {
+        const p = g.pts[i]; if (!p?.on) continue;
+        const s = clamp((p.sp - 1.5) / 6, 0, 1), n = s * dt * 90;
+        for (let j = 0; j < Math.floor(n) + (Math.random() < n % 1 ? 1 : 0); j++)
+          this.sparks.push({ x: p.x, y: p.y, vx: (Math.random() - 0.5) * 40 * env.dpr, vy: (Math.random() - 0.5) * 40 * env.dpr - 10 * env.dpr,
+            life: 0, max: 0.6 + Math.random() * 0.7, r: (0.6 + Math.random() * 1.2) * env.dpr, warm: Math.random() < 0.35 });
+      }
+    }
+    // fingertips of the two hands touching: a small burst, once per touch
+    const L = this.groups.get('h:Left'), R = this.groups.get('h:Right');
+    if (L?.live && R?.live) for (const i of TIPS) {
+      const d = dist(L.pts[i], R.pts[i]) / ((L.size + R.size) / 2), was = this.near.get(i) || false;
+      const now = was ? d < 0.5 : d < 0.3; this.near.set(i, now);
+      if (now && !was) { const c = mid(L.pts[i], R.pts[i]);
+        for (let j = 0; j < 18; j++) { const a = j / 18 * Math.PI * 2, sp = (60 + Math.random() * 80) * env.dpr;
+          this.sparks.push({ x: c.x, y: c.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0, max: 0.7 + Math.random() * 0.4, r: (0.8 + Math.random()) * env.dpr, warm: j % 3 === 0 }); } }
+    } else this.near.clear();
+    for (const s of this.sparks) { s.life += dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vx *= 1 - dt * 2; s.vy *= 1 - dt * 2; }
+    this.sparks = this.sparks.filter(s => s.life < s.max).slice(-400);
+  },
+  sky(w, r) {
+    let s = this.skies.get(w.id);
+    if (!s) {
+      const rand = rng(1 + (String(w.id).split('').reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 100000));
+      s = Array.from({ length: 140 }, () => ({ x: rand(), y: rand(), r: 0.3 + rand() ** 3 * 1.4, ph: rand() * 6.28, f: 0.6 + rand() * 1.8, b: 0.25 + rand() * 0.5 }));
+      this.skies.set(w.id, s);
+    }
+    return s;
+  },
   box(env, r, w) {
-    const { ctx, dpr, now } = env, pads = this.padsIn(r);
-    // fingertips: index and middle tips of each hand. Only look for hits when the tracker has a new frame:
-    // the screen redraws more often than the camera, and a repeated position would look like a sudden stop.
-    const fresh = this.seenFrame.get(w.id) !== env.handFrame;
-    this.seenFrame.set(w.id, env.handFrame);
-    if (fresh) for (const h of env.hands) {
-      const size = handSize(h);
-      for (const k of [8, 12]) {
-        const key = `${w.id}:${h.label}:${k}`, p = h.pts[k], q = this.tips.get(key);
-        // armed: this fingertip may play a pad. It disarms after a hit and re-arms when it moves up or leaves the pads,
-        // so one downward stroke plays once however slow the camera is.
-        const cur = { x: p.x, y: p.y, t: now, vy: 0, pad: null, armed: q ? q.armed : true };
-        // a jump of more than a few hand lengths in one frame is the tracker losing and re-finding the hand, not a strike
-        if (q && (Math.hypot(p.x - q.x, p.y - q.y) / size > 4 || now - q.t > 700)) { this.tips.set(key, { ...cur, armed: true }); continue; }
-        if (q) {
-          const dt = Math.max(0.016, (now - q.t) / 1000);
-          cur.vy = (p.y - q.y) / dt / size; // hand lengths per second, positive = moving down
-          let pad = pads.find(pd => this.inside(pd, p));
-          cur.pad = pad?.id || null;
-          // a fast flick can pass through a pad between two camera frames: look along the path too
-          let passed = false;
-          if (!pad && cur.vy > 2.2) {
-            pad = pads.find(pd => !this.inside(pd, q) && [0.25, 0.5, 0.75].some(t => this.inside(pd, { x: q.x + (p.x - q.x) * t, y: q.y + (p.y - q.y) * t })));
-            passed = !!pad;
-          }
-          const ck = `${w.id}:${h.label}:${pad?.id}`;
-          if (cur.vy < -0.8 || (!cur.pad && !passed)) cur.armed = true;
-          if (pad && cur.armed && now - (this.cool.get(ck) || 0) > 140) {
-            // a hit: coming down into the pad fast, or a fast downward move that suddenly stops on the pad
-            const entering = (passed || q.pad !== pad.id) && cur.vy > 2.2;
-            const stopping = q.pad === pad.id && q.vy > 3.0 && cur.vy < q.vy * 0.35;
-            if ((entering || stopping) && this.debug) this.debug.push({ key, pad: pad.id, entering, stopping, passed, vy: +cur.vy.toFixed(1), qvy: +q.vy.toFixed(1), dt: Math.round(now - q.t), t: Math.round(now) });
-            if (entering || stopping) {
-              const v = clamp((entering ? cur.vy : q.vy) / 9, 0.3, 1);
-              this.strike(w, pad, v, now); this.cool.set(ck, now); cur.armed = false;
-              // the other fingertip of the same hand is part of the same strike
-              for (const k2 of [8, 12]) { const o = this.tips.get(`${w.id}:${h.label}:${k2}`); if (o) o.armed = false; }
-            }
-          }
+    const { ctx, dpr, now } = env, t = now / 1000, spr = sprite(), tw = env.reduced ? 0 : 1, A = ctx.globalAlpha; // A: the box's own fade
+    // night sky over the camera picture, with the picture still faintly visible
+    const bg = ctx.createLinearGradient(r.x, r.y, r.x, r.y + r.h);
+    bg.addColorStop(0, 'rgba(4,6,22,0.9)'); bg.addColorStop(1, 'rgba(14,10,38,0.86)');
+    ctx.fillStyle = bg; ctx.fillRect(r.x, r.y, r.w, r.h);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const area = r.w * r.h / (dpr * dpr), sky = this.sky(w, r), count = clamp(Math.round(area / 2500), 20, sky.length);
+    for (let i = 0; i < count; i++) {
+      const s = sky[i], b = s.b * (1 - tw * 0.45 + tw * 0.45 * Math.sin(t * s.f + s.ph)), sz = s.r * 6 * dpr;
+      ctx.globalAlpha = A * (b); ctx.drawImage(spr, r.x + s.x * r.w - sz / 2, r.y + s.y * r.h - sz / 2, sz, sz);
+    }
+    // lines first, stars on top
+    ctx.lineCap = 'round';
+    for (const [key, g] of this.groups) {
+      const pts = g.pts, links = g.hand ? STAR_HAND : STAR_BODY_LINKS;
+      ctx.lineWidth = (g.hand ? 1.2 : 1) * dpr;
+      for (const [a, b] of links) {
+        const p = pts[a], q = pts[b]; if (!p?.on || !q?.on) continue;
+        const e = clamp(((p.sp + q.sp) / 2) / 6, 0, 1);
+        ctx.globalAlpha = A * (g.a * (0.28 + 0.4 * e)); ctx.strokeStyle = 'rgb(165,195,255)';
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+      }
+    }
+    // matching fingertips of the two hands link up as they come close
+    const L = this.groups.get('h:Left'), R = this.groups.get('h:Right');
+    if (L && R) {
+      const sz = (L.size + R.size) / 2;
+      for (const i of TIPS) {
+        const p = L.pts[i], q = R.pts[i], d = dist(p, q) / sz; if (d > 4) continue;
+        const a = Math.pow(1 - d / 4, 1.5) * Math.min(L.a, R.a);
+        ctx.globalAlpha = A * (a * 0.85); ctx.strokeStyle = 'rgb(255,226,170)'; ctx.lineWidth = (0.8 + a * 1.6) * dpr;
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+      }
+    }
+    for (const [key, g] of this.groups) {
+      g.pts.forEach((p, i) => {
+        if (!p?.on || (g.hand ? i > 20 : !STAR_BODY.includes(i))) return;
+        const tip = g.hand ? TIPS.includes(i) : (i === 15 || i === 16 || i === 0);
+        const e = clamp(p.sp / 6, 0, 1), base = (tip ? 5 : g.hand ? 3.2 : 3.6) * dpr;
+        const tws = 1 - tw * 0.15 + tw * 0.15 * Math.sin(t * (2 + (i % 5)) + i * 1.7);
+        const sz = base * (1 + 1.3 * e) * tws * 4;
+        ctx.globalAlpha = A * (g.a * clamp(0.75 + 0.25 * e, 0, 1));
+        ctx.drawImage(spr, p.x - sz / 2, p.y - sz / 2, sz, sz);
+        if (tip && tw) { // four-point glint on fingertips, longer when moving
+          const len = (5 + 14 * e) * dpr * tws;
+          ctx.globalAlpha = A * (g.a * (0.35 + 0.5 * e)); ctx.strokeStyle = 'rgb(225,235,255)'; ctx.lineWidth = 0.8 * dpr;
+          ctx.beginPath(); ctx.moveTo(p.x - len, p.y); ctx.lineTo(p.x + len, p.y); ctx.moveTo(p.x, p.y - len); ctx.lineTo(p.x, p.y + len); ctx.stroke();
         }
-        this.tips.set(key, cur);
-      }
+      });
     }
-    if (env.tapAt) { const pad = pads.find(pd => this.inside(pd, env.tapAt)); if (pad) this.strike(w, pad, 0.8, now); }
-    ctx.fillStyle = 'rgba(8,6,14,0.5)'; ctx.fillRect(r.x, r.y, r.w, r.h);
-    for (const p of pads) {
-      const l = this.lit.get(w.id + p.id), age = l ? (now - l.t) / 1000 : 9, glow = clamp(1 - age / 0.25, 0, 1) * (l?.v ?? 0);
-      const cym = p.id === 'crash' || p.id === 'ride' || p.id === 'hihat';
-      ctx.save();
-      ctx.beginPath(); ctx.ellipse(p.cx, p.cy, p.rx, p.ry, 0, 0, 7);
-      const g = ctx.createRadialGradient(p.cx, p.cy - p.ry * 0.3, 2, p.cx, p.cy, p.rx);
-      if (cym) { g.addColorStop(0, `hsla(${p.hue},70%,${70 + glow * 25}%,${0.55 + glow * 0.35})`); g.addColorStop(1, `hsla(${p.hue},55%,${38 + glow * 30}%,${0.45 + glow * 0.35})`); }
-      else { g.addColorStop(0, `rgba(245,242,235,${0.5 + glow * 0.4})`); g.addColorStop(1, `hsla(${p.hue},10%,${62 + glow * 30}%,${0.45 + glow * 0.4})`); }
-      ctx.fillStyle = g; ctx.fill();
-      ctx.lineWidth = (cym ? 1.5 : 5) * dpr; ctx.strokeStyle = cym ? `hsla(${p.hue},60%,30%,0.9)` : `hsla(${p.hue},65%,${40 + glow * 30}%,0.95)`;
-      ctx.stroke();
-      if (glow > 0 && !env.reduced) {
-        ctx.lineWidth = 2 * dpr; ctx.strokeStyle = `rgba(255,255,255,${glow})`;
-        ctx.beginPath(); ctx.ellipse(p.cx, p.cy, p.rx * (1 + (1 - glow) * 0.15), p.ry * (1 + (1 - glow) * 0.15), 0, 0, 7); ctx.stroke();
-      }
-      ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 4 * dpr; ctx.font = `600 ${Math.max(12, p.ry * 0.28)}px Inter, system-ui, sans-serif`;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(p.label, p.cx, p.cy);
-      ctx.restore();
+    for (const s of this.sparks) {
+      const a = 1 - s.life / s.max, sz = s.r * 7;
+      ctx.globalAlpha = A * (a * 0.9);
+      if (s.warm) { ctx.fillStyle = 'rgb(255,220,150)'; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 7); ctx.fill(); }
+      else ctx.drawImage(spr, s.x - sz / 2, s.y - sz / 2, sz, sz);
     }
-    // stick tips
-    for (const h of env.hands) for (const k of [8, 12]) {
-      const p = h.pts[k]; ctx.fillStyle = 'rgba(255,240,210,0.95)'; ctx.beginPath(); ctx.arc(p.x, p.y, 5 * dpr, 0, 7); ctx.fill();
-    }
+    ctx.restore();
   },
 };
+export const STARS_TEST = { stars };
 
 // ---------- Wall ----------
 const wall = {
@@ -392,5 +422,4 @@ const wall = {
   },
 };
 
-export const MODES2 = [harp, drums, armFlap, run, film, wall];
-export const DRUM_TEST = { drums, PADS, audioState: () => audio?.state || 'none' };
+export const MODES2 = [harp, stars, armFlap, run, film, wall];
