@@ -9,7 +9,7 @@ It was inspired by a screen recording of someone else's webcam app. Nothing from
 
 ## Modes
 
-Pick a mode in the bottom bar. Each mode shows its effect only inside the boxes you draw. The address remembers the mode (for example `.../xray-windows/#cloak`).
+Tap the **Mode** button at the bottom left of the toolbar. A panel opens with every mode and a one-line description; the current mode is outlined. Tap a mode to switch and close the panel (or tap outside it, or press Esc). The panel also holds Tracking points, Mirror, Video file and Full screen, which on phones are not in the toolbar. Each mode shows its effect only inside the boxes you draw. The address remembers the mode (for example `.../xray-windows/#cloak`).
 
 | Mode | What you see inside a box | Trackers it uses |
 |---|---|---|

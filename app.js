@@ -273,7 +273,8 @@ function setMode(id) {
   state.mode = id; state.modeT = performance.now();
   const M = currentMode();
   if (M.needs?.seg) loadSeg();
-  for (const b of document.querySelectorAll('#modes button')) b.setAttribute('aria-current', b.dataset.mode === id);
+  for (const b of document.querySelectorAll('#modegrid button')) b.setAttribute('aria-current', b.dataset.mode === id);
+  $('modename').textContent = M.label;
   $('hint').textContent = M.hint; showHint();
   try { history.replaceState(null, '', '#' + id); } catch {}
 }
@@ -615,7 +616,7 @@ $('guides').addEventListener('click', e => { state.guides = !state.guides; e.cur
 $('mirror').addEventListener('click', e => { state.mirror = !state.mirror; e.currentTarget.setAttribute('aria-pressed', state.mirror); });
 $('flip').addEventListener('click', () => { state.facing = state.facing === 'user' ? 'environment' : 'user'; startCamera(); });
 $('full').addEventListener('click', () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.())?.catch?.(() => {}); });
-$('help').addEventListener('click', () => $('helpcard').classList.toggle('on'));
+$('help').addEventListener('click', () => { openSheet(false); $('helpcard').classList.toggle('on'); });
 $('helpclose').addEventListener('click', () => $('helpcard').classList.remove('on'));
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return;
@@ -625,10 +626,31 @@ addEventListener('keydown', e => {
   else if (e.key === 'm') $('mirror').click();
   else if (e.key === 'f') $('full').click();
   else if (e.key === '?' || e.key === 'h') $('help').click();
+  else if (e.key === 'Escape') openSheet(false);
 });
-const modeBar = $('modes');
-modeBar.innerHTML = ALL_MODES.map(m => `<button data-mode="${m.id}" aria-current="${m.id === state.mode}">${m.label}</button>`).join('');
-modeBar.addEventListener('click', e => { const b = e.target.closest('button[data-mode]'); if (b) { unlockAudio(); setMode(b.dataset.mode); } });
+const DESC = {
+  frame: 'Dims everything outside your boxes', boxes: 'Shows the points the trackers follow', xray: 'Skull, hand bones, ribs and spine',
+  face: 'A glowing wire mesh over your face', smoke: 'Smoke from your fingertips and mouth', cloak: 'You turn invisible',
+  clones: 'Copies of you follow behind', cutouts: 'You as a paper cut-out', moon: 'Hold a moon between two fingers',
+  lilies: 'Flowers bloom from your fingertips', harp: 'Play strings with your fingertips (sound)', armflap: 'Wings on your arms; step back',
+  pinchrun: 'Runner game: pinch or tap to jump', handfilm: 'A film strip of your hand', kendama: 'Catch the ball in the cup', wall: 'Knock bricks out of a wall',
+};
+const grid = $('modegrid');
+grid.innerHTML = ALL_MODES.map(m => `<button data-mode="${m.id}" aria-current="${m.id === state.mode}"><b>${m.label}</b><span>${DESC[m.id] || ''}</span></button>`).join('');
+function openSheet(on) {
+  $('sheet').classList.toggle('on', on); $('sheetbg').classList.toggle('on', on);
+  $('sheet').setAttribute('aria-hidden', !on); $('modebtn').setAttribute('aria-expanded', on);
+  if (on) $('helpcard').classList.remove('on');
+}
+$('modebtn').addEventListener('click', () => openSheet(!$('sheet').classList.contains('on')));
+$('sheetclose').addEventListener('click', () => openSheet(false));
+$('sheetbg').addEventListener('click', () => openSheet(false));
+grid.addEventListener('click', e => { const b = e.target.closest('button[data-mode]'); if (b) { unlockAudio(); setMode(b.dataset.mode); openSheet(false); } });
+document.querySelector('#sheet .more').addEventListener('click', e => {
+  const a = e.target.closest('button[data-act]')?.dataset.act; if (!a) return;
+  if (a === 'file') $('file2').click(); else $(a).click();
+  if (a !== 'guides' && a !== 'mirror') openSheet(false);
+});
 { const h = location.hash.slice(1); if (ALL_MODES.some(m => m.id === h)) { state.mode = ''; setMode(h); $('hint').classList.remove('on'); } }
 skullTex(); // draw the skull textures while the page is idle
 
