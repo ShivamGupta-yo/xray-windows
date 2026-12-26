@@ -1,7 +1,7 @@
 import { FilesetResolver, FaceLandmarker, HandLandmarker, PoseLandmarker, ImageSegmenter } from './vendor/vision_bundle.mjs';
-import { MODES } from './modes.js?v=20261226d';
-import { MODES2, unlockAudio } from './modes2.js?v=20261226d';
-import { SkullGL, headFrame, headAngles, skullPoint, drawHand, drawBody, skullTex } from './xray.js?v=20261226d';
+import { MODES } from './modes.js?v=20261226e';
+import { MODES2, unlockAudio } from './modes2.js?v=20261226e';
+import { SkullGL, headFrame, headAngles, skullPoint, drawHand, drawBody, skullTex } from './xray.js?v=20261226e';
 
 const $ = id => document.getElementById(id);
 const out = $('out'), ctx = out.getContext('2d');
@@ -175,17 +175,18 @@ function track(now) {
   const time = (k, f) => { const t0 = performance.now(); const r = f(); state.timing[k] = state.timing[k] * 0.9 + (performance.now() - t0) * 0.1; return r; };
 
   if (run.hands) {
-    const r = time('hands', () => detectors.hands.detectForVideo(video, ts));
+    const r = state.testHands ? { landmarks: [] } : time('hands', () => detectors.hands.detectForVideo(video, ts));
     const prev = state.hands;
-    state.hands = (r.landmarks || []).map((lm, i) => {
+    state.hands = state.testHands ? state.testHands.map(t => ({ ...t, pinch: prev.find(h => h.label === t.label)?.pinch ?? memPinch(t.label, now).pinch, pinchAt: prev.find(h => h.label === t.label)?.pinchAt ?? memPinch(t.label, now).pinchAt, at: prev.find(h => h.label === t.label)?.at })) : (r.landmarks || []).map((lm, i) => {
       const label = r.handedness?.[i]?.[0]?.categoryName || String(i);
       const pts = lm.map(l => toCanvas(l, m));
       const old = prev.find(h => h.label === label);
       const a = old ? adaptAlpha(old.pts[0], pts[0], Math.hypot(pts[0].x - pts[9].x, pts[0].y - pts[9].y)) : 1;
-      return { label, pts: old ? smoothPts(old.pts, pts, a) : pts, pinch: old?.pinch || false, pinchAt: old?.pinchAt };
+      const mem = memPinch(label, now);
+      return { label, pts: old ? smoothPts(old.pts, pts, a) : pts, pinch: old ? old.pinch : mem.pinch, pinchAt: old ? old.pinchAt : mem.pinchAt, at: old?.at ?? mem.at };
     });
     state.seen.hands = state.frame;
-    for (const h of state.hands) updatePinch(h);
+    for (const h of state.hands) { updatePinch(h); pinchMem.set(h.label, { pinch: h.pinch, pinchAt: h.pinchAt, at: h.at, t: now }); }
   }
   if (run.face) {
     const r = time('face', () => detectors.face.detectForVideo(video, ts + 0));
@@ -355,10 +356,19 @@ function updatePinch(h) {
   const p = h.pts, size = Math.hypot(p[0].x - p[9].x, p[0].y - p[9].y, p[0].z - p[9].z) || 1;
   const r = Math.hypot(p[4].x - p[8].x, p[4].y - p[8].y, p[4].z - p[8].z) / size;
   const was = h.pinch;
-  h.pinch = was ? r < 0.42 : r < 0.28;
+  h.pinch = was ? r < 0.55 : r < 0.28; // easy to keep a pinch, harder to start one
   const at = { x: (p[4].x + p[8].x) / 2, y: (p[4].y + p[8].y) / 2 };
   h.at = h.at ? { x: h.at.x + (at.x - h.at.x) * 0.6, y: h.at.y + (at.y - h.at.y) * 0.6 } : at;
   if (h.pinch && !was) h.pinchAt = performance.now();
+}
+// A hand that drops out of tracking for a moment keeps its pinch for this long.
+const PINCH_MEMORY = 400;
+// A two-hand box keeps drawing until both pinches have been gone for this long.
+const DRAW_GRACE = 350;
+const pinchMem = new Map();
+function memPinch(label, now) {
+  const m = pinchMem.get(label);
+  return m && now - m.t < PINCH_MEMORY ? m : { pinch: false, pinchAt: undefined, at: undefined };
 }
 const gest = { two: null, one: null };
 function handGestures(now) {
@@ -367,8 +377,17 @@ function handGestures(now) {
     gest.one = null;
     const [a, b] = pinching;
     if (!gest.two) gest.two = { start: now };
-    gest.two.a = a.at; gest.two.b = b.at;
+    gest.two.a = a.at; gest.two.b = b.at; gest.two.lastBoth = now;
     state.draft = { x0: a.at.x, y0: a.at.y, x1: b.at.x, y1: b.at.y, src: 'hands' };
+  } else if (gest.two && now - gest.two.lastBoth < DRAW_GRACE) {
+    // a pinch flickered or a hand dropped out for a moment: keep the box as it was
+    const g = gest.two;
+    if (pinching.length === 1) {
+      // keep following the hand that is still pinching
+      const h = pinching[0], da = Math.hypot(h.at.x - g.a.x, h.at.y - g.a.y), db = Math.hypot(h.at.x - g.b.x, h.at.y - g.b.y);
+      if (da < db) g.a = h.at; else g.b = h.at;
+      state.draft = { x0: g.a.x, y0: g.a.y, x1: g.b.x, y1: g.b.y, src: 'hands' };
+    }
   } else {
     if (gest.two) {
       const g = gest.two, held = now - g.start;
@@ -655,4 +674,4 @@ document.querySelector('#sheet .more').addEventListener('click', e => {
 skullTex(); // draw the skull textures while the page is idle
 
 // test hook (used only by automated checks)
-window.__xray = { state, startFile, startCamera };
+window.__xray = { state, startFile, startCamera, setTestHands: list => { state.testHands = list; } };

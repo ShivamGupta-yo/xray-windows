@@ -42,13 +42,15 @@ The original video's toolbar listed 18 names. The video only shows X-ray in use,
 
 | What | With your hands | With mouse or touch |
 |---|---|---|
-| Draw a box | Pinch thumb and index finger on both hands, pull them apart, let go | Drag on an empty spot |
+| Draw a box | Pinch thumb and index finger on both hands, pull them apart, then open both hands. The box keeps drawing through brief tracking gaps and is placed about a third of a second after you open your hands | Drag on an empty spot |
 | Move a box | Pinch with one hand inside the box and move | Drag the box |
 | Close a box | Pinch both hands together inside the box | Press its ✕, or double-click it |
 
 Keys: `C` clears all boxes, `Backspace` removes the last one, `G` shows the tracking points, `M` mirrors the view, `F` goes full screen, `H` opens the help card.
 
 To see the ribs and spine, step back so your shoulders and chest are in view.
+
+While you draw, a pinch only ends when your fingers open well apart, and a hand that the tracker loses for up to 0.4 seconds keeps its pinch. In a test with simulated dropped and loose-looking frames, the box kept growing with the hands and was placed only after both hands opened.
 
 ## How it works
 
